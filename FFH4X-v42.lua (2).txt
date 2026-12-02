@@ -1,0 +1,5087 @@
+-- FFH4X Hub (4K Ultra Realistic Visual Mode v42)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+local function getCamera()
+	return Workspace.CurrentCamera
+end
+
+local existingGui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("FFH4X_GUI")
+if existingGui then
+	existingGui:Destroy()
+end
+
+local State = {
+	Fly = false,
+	SpeedEnabled = false,
+	SpeedValue = 50,
+	JumpEnabled = false,
+	JumpValue = 100,
+	InfJump = false,
+	UnlimitedZoom = false,
+	Noclip = false,
+	AntiFling = false,
+	MorphTiger = false,
+	MorphBird = false,
+	MorphSnake = false,
+	MorphDragon = false,
+	MorphPhoenix = false,
+	DragonScale = 120,
+	DragonFireActive = false,
+	DragonFireRange = 180,
+	IsTransforming = false,
+	HoverCFrame = nil,
+	VisualShadow = false,
+	VisualSunlight = false,
+	VisualFog = false,
+	VisualRealistic4K = false,
+	CalculatorOpen = false,
+}
+
+local MorphFolder = Instance.new("Folder")
+MorphFolder.Name = "FFH4X_Morphs"
+MorphFolder.Parent = Workspace
+
+local SavedLighting = {}
+
+local function getChar()
+	return player.Character
+end
+
+local function getHumanoid(char)
+	return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot(char)
+	return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+end
+
+--------------------------------------------------
+-- สร้าง GUI (FFH4X) + เอฟเฟคเบลอ + ประกอบขอบ 4 มุม + เสียงติ๊ง + ขยายจากจุดกลางจอ
+--------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FFH4X_GUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local FINAL_TOGGLE_POS = UDim2.new(0, 12, 0.5, -19)
+local FINAL_TOGGLE_SIZE = UDim2.new(0, 110, 0, 38)
+local FINAL_MAIN_SIZE = UDim2.new(0, 430, 0, 340)
+local FINAL_MAIN_POS = UDim2.new(0.5, -215, 0.5, -170)
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleBtn"
+ToggleBtn.Size = FINAL_TOGGLE_SIZE
+ToggleBtn.Position = UDim2.new(0.5, -55, 0.5, -19)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 115, 20)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 15
+ToggleBtn.Text = "FFH4X [OFF]"
+ToggleBtn.Visible = false
+ToggleBtn.Active = true
+ToggleBtn.Draggable = true
+ToggleBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
+local ToggleStroke = Instance.new("UIStroke", ToggleBtn)
+ToggleStroke.Color = Color3.fromRGB(255, 115, 20)
+ToggleStroke.Thickness = 1.5
+
+-- ปุ่มวงกลมพ่นไฟค้าง 🔥 อยู่นอก GUI (แสดงเมื่อแปลงร่างเป็นมังกรเสร็จเรียบร้อย)
+local DragonFireBtn = Instance.new("TextButton")
+DragonFireBtn.Name = "DragonFireCircleBtn"
+DragonFireBtn.Size = UDim2.new(0, 62, 0, 62)
+DragonFireBtn.Position = UDim2.new(1, -86, 0.58, -31)
+DragonFireBtn.BackgroundColor3 = Color3.fromRGB(32, 18, 14)
+DragonFireBtn.TextColor3 = Color3.fromRGB(255, 210, 90)
+DragonFireBtn.Font = Enum.Font.GothamBlack
+DragonFireBtn.TextSize = 26
+DragonFireBtn.Text = "🔥"
+DragonFireBtn.Visible = false
+DragonFireBtn.Active = true
+DragonFireBtn.Draggable = true
+DragonFireBtn.ZIndex = 15
+DragonFireBtn.Parent = ScreenGui
+Instance.new("UICorner", DragonFireBtn).CornerRadius = UDim.new(1, 0)
+
+local DragonFireStroke = Instance.new("UIStroke", DragonFireBtn)
+DragonFireStroke.Color = Color3.fromRGB(255, 115, 20)
+DragonFireStroke.Thickness = 2.4
+
+local function updateDragonFireBtnVisual()
+	if State.DragonFireActive then
+		DragonFireBtn.BackgroundColor3 = Color3.fromRGB(255, 95, 15)
+		DragonFireBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		DragonFireStroke.Color = Color3.fromRGB(255, 235, 110)
+	else
+		DragonFireBtn.BackgroundColor3 = Color3.fromRGB(32, 18, 14)
+		DragonFireBtn.TextColor3 = Color3.fromRGB(255, 210, 90)
+		DragonFireStroke.Color = Color3.fromRGB(255, 115, 20)
+	end
+end
+
+local function setDragonFireButtonVisible(vis)
+	DragonFireBtn.Visible = vis and true or false
+	if not vis then
+		State.DragonFireActive = false
+		updateDragonFireBtnVisual()
+	end
+end
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 10, 0, 10)
+MainFrame.Position = UDim2.new(0.5, -5, 0.5, -5)
+MainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(255, 115, 20)
+MainStroke.Thickness = 1.5
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 42)
+TopBar.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -80, 1, 0)
+TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "⚡ FFH4X | DELTA HUB"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 130, 30)
+TitleLabel.Font = Enum.Font.GothamBlack
+TitleLabel.TextSize = 16
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -38, 0, 6)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.Text = "X"
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, -20, 0, 34)
+TabBar.Position = UDim2.new(0, 10, 0, 48)
+TabBar.BackgroundTransparency = 1
+TabBar.Parent = MainFrame
+
+local TabGeneralBtn = Instance.new("TextButton")
+TabGeneralBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabGeneralBtn.Position = UDim2.new(0, 0, 0, 0)
+TabGeneralBtn.BackgroundColor3 = Color3.fromRGB(255, 115, 20)
+TabGeneralBtn.TextColor3 = Color3.fromRGB(15, 15, 15)
+TabGeneralBtn.Font = Enum.Font.GothamBold
+TabGeneralBtn.TextSize = 11
+TabGeneralBtn.Text = "สคริปรวม"
+TabGeneralBtn.Parent = TabBar
+Instance.new("UICorner", TabGeneralBtn).CornerRadius = UDim.new(0, 7)
+
+local TabMorphBtn = Instance.new("TextButton")
+TabMorphBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabMorphBtn.Position = UDim2.new(0.255, 0, 0, 0)
+TabMorphBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabMorphBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabMorphBtn.Font = Enum.Font.GothamBold
+TabMorphBtn.TextSize = 11
+TabMorphBtn.Text = "แปลงร่าง"
+TabMorphBtn.Parent = TabBar
+Instance.new("UICorner", TabMorphBtn).CornerRadius = UDim.new(0, 7)
+
+local TabVisualBtn = Instance.new("TextButton")
+TabVisualBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabVisualBtn.Position = UDim2.new(0.51, 0, 0, 0)
+TabVisualBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabVisualBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabVisualBtn.Font = Enum.Font.GothamBold
+TabVisualBtn.TextSize = 11
+TabVisualBtn.Text = "ภาพสวย"
+TabVisualBtn.Parent = TabBar
+Instance.new("UICorner", TabVisualBtn).CornerRadius = UDim.new(0, 7)
+
+local TabFlingBtn = Instance.new("TextButton")
+TabFlingBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabFlingBtn.Position = UDim2.new(0.765, 0, 0, 0)
+TabFlingBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabFlingBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabFlingBtn.Font = Enum.Font.GothamBold
+TabFlingBtn.TextSize = 11
+TabFlingBtn.Text = "ฟริ้นคน"
+TabFlingBtn.Parent = TabBar
+Instance.new("UICorner", TabFlingBtn).CornerRadius = UDim.new(0, 7)
+
+local function createPage(name)
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name
+	page.Size = UDim2.new(1, -20, 1, -94)
+	page.Position = UDim2.new(0, 10, 0, 88)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 5
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.Visible = false
+	page.Parent = MainFrame
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = page
+	return page
+end
+
+local PageGeneral = createPage("GeneralPage")
+local PageMorph = createPage("MorphPage")
+local PageVisual = createPage("VisualPage")
+local PageFling = createPage("FlingPage")
+PageGeneral.Visible = true
+
+local function playWhooshEffect(isClosing)
+	pcall(function()
+		local whoosh = Instance.new("Sound")
+		whoosh.Name = isClosing and "FFH4X_CloseWhooshSFX" or "FFH4X_OpenWhooshSFX"
+		whoosh.SoundId = "rbxassetid://9114221580"
+		whoosh.Volume = 2.6
+		whoosh.PlaybackSpeed = isClosing and 1.32 or 1.15
+		whoosh.Parent = Workspace
+		whoosh:Play()
+		task.delay(2.5, function()
+			if whoosh and whoosh.Parent then
+				whoosh:Destroy()
+			end
+		end)
+	end)
+end
+
+local isGuiAnimRunning = false
+local guiAnimToken = 0
+
+local function setGuiVisible(vis)
+	guiAnimToken += 1
+	local myToken = guiAnimToken
+
+	if vis then
+		if MainFrame.Visible and not isGuiAnimRunning then
+			ToggleBtn.Text = "FFH4X [ON]"
+			return
+		end
+		isGuiAnimRunning = true
+		MainFrame.Size = UDim2.new(0, 8, 0, 8)
+		MainFrame.Position = UDim2.new(0.5, -4, 0.5, -4)
+		MainFrame.Visible = true
+		ToggleBtn.Text = "FFH4X [ON]"
+		playWhooshEffect(false)
+
+		local openTween = TweenService:Create(
+			MainFrame,
+			TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{
+				Size = FINAL_MAIN_SIZE,
+				Position = FINAL_MAIN_POS,
+			}
+		)
+		openTween:Play()
+		openTween.Completed:Connect(function()
+			if guiAnimToken == myToken then
+				MainFrame.Size = FINAL_MAIN_SIZE
+				MainFrame.Position = FINAL_MAIN_POS
+				isGuiAnimRunning = false
+			end
+		end)
+	else
+		if not MainFrame.Visible and not isGuiAnimRunning then
+			ToggleBtn.Text = "FFH4X [OFF]"
+			return
+		end
+		isGuiAnimRunning = true
+		ToggleBtn.Text = "FFH4X [OFF]"
+		playWhooshEffect(true)
+
+		local closeTween = TweenService:Create(
+			MainFrame,
+			TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{
+				Size = UDim2.new(0, 8, 0, 8),
+				Position = UDim2.new(0.5, -4, 0.5, -4),
+			}
+		)
+		closeTween:Play()
+		closeTween.Completed:Connect(function()
+			if guiAnimToken == myToken then
+				MainFrame.Visible = false
+				MainFrame.Size = UDim2.new(0, 8, 0, 8)
+				MainFrame.Position = UDim2.new(0.5, -4, 0.5, -4)
+				isGuiAnimRunning = false
+			end
+		end)
+	end
+end
+
+ToggleBtn.MouseButton1Click:Connect(function()
+	setGuiVisible(not MainFrame.Visible)
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+	setGuiVisible(false)
+end)
+
+local function playDingEffect()
+	pcall(function()
+		local ding = Instance.new("Sound")
+		ding.Name = "FFH4X_DingSFX"
+		ding.SoundId = "rbxassetid://9118823101"
+		ding.Volume = 2.8
+		ding.PlaybackSpeed = 1.18
+		ding.Parent = Workspace
+		ding:Play()
+		task.delay(3, function()
+			if ding and ding.Parent then
+				ding:Destroy()
+			end
+		end)
+	end)
+end
+
+task.spawn(function()
+	local oldBlur = Lighting:FindFirstChild("FFH4X_IntroBlur")
+	if oldBlur then oldBlur:Destroy() end
+
+	local introBlur = Instance.new("BlurEffect")
+	introBlur.Name = "FFH4X_IntroBlur"
+	introBlur.Size = 0
+	introBlur.Parent = Lighting
+
+	TweenService:Create(introBlur, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = 20
+	}):Play()
+
+	local introLayer = Instance.new("Frame")
+	introLayer.Name = "FFH4X_IntroAssembly"
+	introLayer.Size = UDim2.new(1, 0, 1, 0)
+	introLayer.BackgroundTransparency = 1
+	introLayer.ZIndex = 20
+	introLayer.Parent = ScreenGui
+
+	-- สร้างชิ้นส่วนมุมกรอบ (ขวาบน ซ้ายล่าง / ซ้ายบน ขวาล่าง)
+	local function makeCornerPiece(name, sizeVec, startPos, strokeColor)
+		local p = Instance.new("Frame")
+		p.Name = name
+		p.Size = sizeVec
+		p.Position = startPos
+		p.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+		p.BackgroundTransparency = 0.08
+		p.BorderSizePixel = 0
+		p.ZIndex = 25
+		p.Parent = introLayer
+		Instance.new("UICorner", p).CornerRadius = UDim.new(0, 8)
+		local st = Instance.new("UIStroke", p)
+		st.Color = strokeColor
+		st.Thickness = 2
+		return p
+	end
+
+	local pieceSize = UDim2.new(0, 56, 0, 22)
+	local centerPos = UDim2.new(0.5, -28, 0.5, -11)
+
+	-- ขั้นที่ 1: ขอบขวาบน และ ขอบซ้ายล่าง ประกอบกันที่กลางหน้าจอ
+	local topRight = makeCornerPiece(
+		"Corner_TopRight",
+		pieceSize,
+		UDim2.new(0.5, 110, 0.5, -95),
+		Color3.fromRGB(255, 130, 30)
+	)
+	local bottomLeft = makeCornerPiece(
+		"Corner_BottomLeft",
+		pieceSize,
+		UDim2.new(0.5, -166, 0.5, 73),
+		Color3.fromRGB(255, 130, 30)
+	)
+
+	local t1a = TweenService:Create(topRight, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = centerPos
+	})
+	local t1b = TweenService:Create(bottomLeft, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = centerPos
+	})
+	t1a:Play()
+	t1b:Play()
+	t1a.Completed:Wait()
+
+	-- ขั้นที่ 2: ขอบซ้ายบน และ ขวาล่าง มาประกบกันกับชิ้นที่อยู่กลางหน้าจอ
+	local topLeft = makeCornerPiece(
+		"Corner_TopLeft",
+		pieceSize,
+		UDim2.new(0.5, -166, 0.5, -95),
+		Color3.fromRGB(255, 195, 65)
+	)
+	local bottomRight = makeCornerPiece(
+		"Corner_BottomRight",
+		pieceSize,
+		UDim2.new(0.5, 110, 0.5, 73),
+		Color3.fromRGB(255, 195, 65)
+	)
+
+	local t2a = TweenService:Create(topLeft, TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = centerPos
+	})
+	local t2b = TweenService:Create(bottomRight, TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = centerPos
+	})
+	t2a:Play()
+	t2b:Play()
+	t2a.Completed:Wait()
+
+	-- ขั้นที่ 3: เสียงเอฟเฟค ติ๊ง~~ ตอนประกอบครบและรวมเป็นปุ่มเปิดปิดเมนู
+	playDingEffect()
+
+	ToggleBtn.Position = centerPos
+	ToggleBtn.Size = FINAL_TOGGLE_SIZE
+	ToggleBtn.Visible = true
+
+	topRight:Destroy()
+	bottomLeft:Destroy()
+	topLeft:Destroy()
+	bottomRight:Destroy()
+
+	task.wait(0.18)
+
+	-- ขั้นที่ 4: สไลด์ปุ่มเปิดปิดเมนูไปไว้ขอบหน้าจอทางด้านซ้าย
+	local slideLeft = TweenService:Create(
+		ToggleBtn,
+		TweenInfo.new(0.36, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+		{
+			Position = FINAL_TOGGLE_POS
+		}
+	)
+	slideLeft:Play()
+	slideLeft.Completed:Wait()
+
+	-- คลายเอฟเฟคเบลอหน้าจอออกอย่างนุ่มนวล
+	local unblur = TweenService:Create(introBlur, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = 0
+	})
+	unblur:Play()
+	unblur.Completed:Connect(function()
+		if introBlur and introBlur.Parent then
+			introBlur:Destroy()
+		end
+	end)
+
+	if introLayer and introLayer.Parent then
+		introLayer:Destroy()
+	end
+end)
+
+local function setActiveTab(tabName)
+	PageGeneral.Visible = (tabName == "General")
+	PageMorph.Visible = (tabName == "Morph")
+	PageVisual.Visible = (tabName == "Visual")
+	PageFling.Visible = (tabName == "Fling")
+
+	TabGeneralBtn.BackgroundColor3 = (tabName == "General") and Color3.fromRGB(255, 115, 20) or Color3.fromRGB(30, 30, 38)
+	TabGeneralBtn.TextColor3 = (tabName == "General") and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(220, 220, 230)
+
+	TabMorphBtn.BackgroundColor3 = (tabName == "Morph") and Color3.fromRGB(45, 200, 110) or Color3.fromRGB(30, 30, 38)
+	TabMorphBtn.TextColor3 = (tabName == "Morph") and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(220, 220, 230)
+
+	TabVisualBtn.BackgroundColor3 = (tabName == "Visual") and Color3.fromRGB(255, 195, 45) or Color3.fromRGB(30, 30, 38)
+	TabVisualBtn.TextColor3 = (tabName == "Visual") and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(220, 220, 230)
+
+	TabFlingBtn.BackgroundColor3 = (tabName == "Fling") and Color3.fromRGB(255, 55, 85) or Color3.fromRGB(30, 30, 38)
+	TabFlingBtn.TextColor3 = (tabName == "Fling") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 230)
+end
+
+TabGeneralBtn.MouseButton1Click:Connect(function()
+	setActiveTab("General")
+end)
+
+TabMorphBtn.MouseButton1Click:Connect(function()
+	setActiveTab("Morph")
+end)
+
+TabVisualBtn.MouseButton1Click:Connect(function()
+	setActiveTab("Visual")
+end)
+
+TabFlingBtn.MouseButton1Click:Connect(function()
+	setActiveTab("Fling")
+	rebuildPlayerList()
+end)
+
+local function makeToggle(parent, text, accentColor, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -6, 0, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	btn.TextColor3 = Color3.fromRGB(240, 240, 245)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.Text = text .. " : OFF"
+	btn.Parent = parent
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(55, 55, 70)
+	stroke.Thickness = 1
+
+	local active = false
+	btn.MouseButton1Click:Connect(function()
+		active = not active
+		btn.Text = text .. (active and " : ON" or " : OFF")
+		btn.BackgroundColor3 = active and accentColor or Color3.fromRGB(26, 26, 34)
+		btn.TextColor3 = active and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		callback(active)
+	end)
+	return btn
+end
+
+local function makeNumberRow(parent, labelText, defaultVal, minVal, maxVal, onToggle, onValueChange)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+	local toggle = Instance.new("TextButton")
+	toggle.Size = UDim2.new(0.56, 0, 1, 0)
+	toggle.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+	toggle.TextColor3 = Color3.fromRGB(240, 240, 245)
+	toggle.Font = Enum.Font.GothamBold
+	toggle.TextSize = 12
+	toggle.Text = labelText .. " : OFF"
+	toggle.Parent = row
+	Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0.40, 0, 0.78, 0)
+	box.Position = UDim2.new(0.58, 0, 0.11, 0)
+	box.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+	box.TextColor3 = Color3.fromRGB(255, 170, 60)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 12
+	box.Text = tostring(defaultVal)
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+	local active = false
+	toggle.MouseButton1Click:Connect(function()
+		active = not active
+		toggle.Text = labelText .. (active and " : ON" or " : OFF")
+		toggle.BackgroundColor3 = active and Color3.fromRGB(255, 115, 20) or Color3.fromRGB(34, 34, 44)
+		toggle.TextColor3 = active and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		onToggle(active)
+	end)
+
+	box.FocusLost:Connect(function()
+		local num = tonumber(box.Text) or defaultVal
+		num = math.clamp(math.floor(num), minVal, maxVal)
+		box.Text = tostring(num)
+		onValueChange(num)
+	end)
+end
+
+--------------------------------------------------
+-- ระบบเคลื่อนที่แบบบังคับทิศทาง + ลอยค้างเมื่อหยุด
+--------------------------------------------------
+local function resetHoverAnchor()
+	State.HoverCFrame = nil
+end
+
+local function applyDirectionalFlight(char, hum, root, dt)
+	local cam = getCamera()
+	if not cam or not root or not hum then return end
+
+	local moveDir = hum.MoveDirection
+	local speed = State.SpeedEnabled and math.min(State.SpeedValue, 160) or 42
+	local lookVec = cam.CFrame.LookVector
+	local flatLook = Vector3.new(lookVec.X, 0, lookVec.Z)
+	if flatLook.Magnitude < 0.01 then
+		flatLook = root.CFrame.LookVector
+	else
+		flatLook = flatLook.Unit
+	end
+
+	if moveDir.Magnitude > 0.05 then
+		State.HoverCFrame = nil
+		-- เมื่อผู้เล่นหันกล้อง/หน้าจอขึ้นข้างบนแล้วเดินไปข้างหน้า pitch จะเป็นบวก ทำให้บินขึ้นข้างบนตามแนวหันหน้าจอ
+		local pitch = lookVec.Y
+		local dir = (moveDir + Vector3.new(0, pitch * 1.35, 0))
+		if dir.Magnitude > 0.01 then
+			dir = dir.Unit
+		else
+			dir = flatLook
+		end
+
+		local nextPos = root.Position + dir * speed * dt
+		root.CFrame = CFrame.lookAt(nextPos, nextPos + flatLook)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	else
+		-- เมื่อหยุดเดิน/หยุดบิน จะลอยค้างอยู่กลางอากาศทันทีตามตำแหน่งปัจจุบัน
+		if not State.HoverCFrame then
+			State.HoverCFrame = CFrame.lookAt(root.Position, root.Position + flatLook)
+		else
+			State.HoverCFrame = CFrame.lookAt(State.HoverCFrame.Position, State.HoverCFrame.Position + flatLook)
+		end
+		root.CFrame = State.HoverCFrame
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
+--------------------------------------------------
+-- เอฟเฟกต์แปลงร่างเสือ & นก & แมงมุม
+--------------------------------------------------
+local function saveLightingOnce()
+	if next(SavedLighting) == nil then
+		SavedLighting.Ambient = Lighting.Ambient
+		SavedLighting.OutdoorAmbient = Lighting.OutdoorAmbient
+		SavedLighting.FogColor = Lighting.FogColor
+		SavedLighting.FogEnd = Lighting.FogEnd
+		SavedLighting.ClockTime = Lighting.ClockTime
+	end
+end
+
+local function restoreLighting()
+	if next(SavedLighting) ~= nil then
+		Lighting.Ambient = SavedLighting.Ambient
+		Lighting.OutdoorAmbient = SavedLighting.OutdoorAmbient
+		Lighting.FogColor = SavedLighting.FogColor
+		Lighting.FogEnd = SavedLighting.FogEnd
+		Lighting.ClockTime = SavedLighting.ClockTime
+	end
+	local atm = Lighting:FindFirstChild("FFH4X_Atmo")
+	if atm then atm:Destroy() end
+end
+
+local function playSound(parent, soundId, volume, pitch)
+	local ok, sound = pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = soundId
+		s.Volume = volume or 2.5
+		s.PlaybackSpeed = pitch or 1
+		s.Parent = parent or Workspace
+		s:Play()
+		task.delay(6, function()
+			if s and s.Parent then s:Destroy() end
+		end)
+		return s
+	end)
+	return ok and sound or nil
+end
+
+local function clearMorphModel()
+	for _, name in ipairs({
+		"ActiveMorph_" .. player.Name,
+		"ActiveSmoke_" .. player.Name,
+		"FFH4X_DragonBreathStream",
+		"FFH4X_Beam",
+		"FFH4X_Burst",
+		"FFH4X_LegBurst",
+		"FFH4X_SnakeDiscBeam",
+		"FFH4X_DragonCosmicStage",
+		"FFH4X_DragonSkyDescend",
+		"FFH4X_DragonShadow",
+		"FFH4X_ScreenDimGui",
+		"FFH4X_PhoenixSunFall",
+		"FFH4X_PhoenixFlashGui",
+	}) do
+		local obj = MorphFolder:FindFirstChild(name)
+		if obj then obj:Destroy() end
+	end
+	local pGui = player:FindFirstChild("PlayerGui")
+	if pGui then
+		local dimGui = pGui:FindFirstChild("FFH4X_DragonScreenDim")
+		if dimGui then dimGui:Destroy() end
+	end
+	local char = getChar()
+	if char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") and part:GetAttribute("FFH4X_Hidden") then
+				part.LocalTransparencyModifier = 0
+				part:SetAttribute("FFH4X_Hidden", nil)
+			end
+			if part:IsA("BasePart") and part:GetAttribute("FFH4X_OrigSize") then
+				part.Size = part:GetAttribute("FFH4X_OrigSize")
+				part:SetAttribute("FFH4X_OrigSize", nil)
+			end
+		end
+		local hum = getHumanoid(char)
+		if hum then
+			for _, prop in ipairs({"HipHeight", "BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
+				local orig = hum:GetAttribute("FFH4X_" .. prop)
+				if orig ~= nil then
+					if typeof(orig) == "number" then
+						hum[prop] = orig
+					elseif hum:FindFirstChild(prop) then
+						hum[prop].Value = orig
+					end
+					hum:SetAttribute("FFH4X_" .. prop, nil)
+				end
+			end
+		end
+	end
+end
+
+local function hideOriginalBody(char)
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			part:SetAttribute("FFH4X_Hidden", true)
+			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+local function shrinkCharToTiny(char, hum, root, duration)
+	if not char or not root then return end
+	local origSizes = {}
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			if not part:GetAttribute("FFH4X_OrigSize") then
+				part:SetAttribute("FFH4X_OrigSize", part.Size)
+			end
+			origSizes[part] = part.Size
+		end
+	end
+
+	local steps = 20
+	local stepTime = (duration or 0.8) / steps
+	for i = 1, steps do
+		local scale = math.max(0.22, 1 - (i / steps) * 0.78)
+		for part, origSz in pairs(origSizes) do
+			if part and part.Parent then
+				part.Size = origSz * scale
+			end
+		end
+		task.wait(stepTime)
+	end
+end
+
+local function spawnLegBurstEffect(pos, color)
+	if not pos then return end
+	local burst = Instance.new("Part")
+	burst.Name = "FFH4X_LegBurst"
+	burst.Anchored = true
+	burst.CanCollide = false
+	burst.Material = Enum.Material.Neon
+	burst.Color = color or Color3.fromRGB(185, 65, 255)
+	burst.Transparency = 0.2
+	burst.Shape = Enum.PartType.Ball
+	burst.Size = Vector3.new(0.8, 0.8, 0.8)
+	burst.CFrame = CFrame.new(pos)
+	burst.Parent = MorphFolder
+
+	playSound(burst, "rbxassetid://142070127", 1.2, 1.55)
+
+	TweenService:Create(burst, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(4.2, 4.2, 4.2),
+		Transparency = 1
+	}):Play()
+
+	task.delay(0.32, function()
+		if burst and burst.Parent then burst:Destroy() end
+	end)
+end
+
+local function buildTigerModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local tiger = Instance.new("Model")
+	tiger.Name = "ActiveMorph_" .. player.Name
+	tiger.Parent = MorphFolder
+
+	local furOrange = Color3.fromRGB(235, 95, 15)
+	local stripeBlack = Color3.fromRGB(20, 20, 24)
+	local glowEye = Color3.fromRGB(255, 220, 50)
+
+	local function makePart(name, size, color, material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = tiger
+		return p
+	end
+
+	local body = makePart("TigerBody", Vector3.new(3.2, 2.4, 6.2), furOrange, Enum.Material.Cobblestone)
+	local bodyWeld = Instance.new("Weld")
+	bodyWeld.Part0 = root
+	bodyWeld.Part1 = body
+	bodyWeld.C0 = CFrame.new(0, 0.2, 0)
+	bodyWeld.Parent = body
+
+	for i = -2, 2 do
+		local stripe = makePart("Stripe_" .. i, Vector3.new(3.28, 2.45, 0.45), stripeBlack)
+		local sw = Instance.new("Weld")
+		sw.Part0 = body
+		sw.Part1 = stripe
+		sw.C0 = CFrame.new(0, 0, i * 1.1)
+		sw.Parent = stripe
+	end
+
+	local head = makePart("TigerHead", Vector3.new(2.5, 2.2, 2.6), furOrange, Enum.Material.Cobblestone)
+	local headMotor = Instance.new("Motor6D")
+	headMotor.Part0 = body
+	headMotor.Part1 = head
+	headMotor.C0 = CFrame.new(0, 0.7, -3.8)
+	headMotor.Parent = head
+
+	local snout = makePart("Snout", Vector3.new(1.5, 1.1, 1.4), Color3.fromRGB(245, 210, 175))
+	local snWeld = Instance.new("Weld")
+	snWeld.Part0 = head
+	snWeld.Part1 = snout
+	snWeld.C0 = CFrame.new(0, -0.35, -1.5)
+	snWeld.Parent = snout
+
+	for _, side in ipairs({-1, 1}) do
+		local ear = makePart("Ear_" .. side, Vector3.new(0.7, 0.8, 0.6), stripeBlack)
+		local ew = Instance.new("Weld")
+		ew.Part0 = head
+		ew.Part1 = ear
+		ew.C0 = CFrame.new(side * 0.85, 1.35, 0.2)
+		ew.Parent = ear
+
+		local eye = makePart("Eye_" .. side, Vector3.new(0.32, 0.28, 0.25), glowEye, Enum.Material.Neon)
+		local eyew = Instance.new("Weld")
+		eyew.Part0 = head
+		eyew.Part1 = eye
+		eyew.C0 = CFrame.new(side * 0.65, 0.25, -1.25)
+		eyew.Parent = eye
+	end
+
+	local legs = {}
+	local legOffsets = {
+		FL = Vector3.new(-1.15, -1.0, -2.1),
+		FR = Vector3.new(1.15, -1.0, -2.1),
+		BL = Vector3.new(-1.15, -1.0, 2.1),
+		BR = Vector3.new(1.15, -1.0, 2.1),
+	}
+	for name, off in pairs(legOffsets) do
+		local leg = makePart("Leg_" .. name, Vector3.new(0.85, 2.3, 0.95), furOrange, Enum.Material.Cobblestone)
+		local motor = Instance.new("Motor6D")
+		motor.Part0 = body
+		motor.Part1 = leg
+		motor.C0 = CFrame.new(off)
+		motor.Parent = leg
+		legs[name] = {part = leg, motor = motor, base = off}
+	end
+
+	local tailSegments = {}
+	local prevPart = body
+	local prevC0 = CFrame.new(0, 0.5, 3.2) * CFrame.Angles(math.rad(25), 0, 0)
+	for t = 1, 3 do
+		local seg = makePart("Tail_" .. t, Vector3.new(0.45, 0.45, 1.7), t == 3 and stripeBlack or furOrange)
+		local m = Instance.new("Motor6D")
+		m.Part0 = prevPart
+		m.Part1 = seg
+		m.C0 = prevC0
+		m.Parent = seg
+		table.insert(tailSegments, {motor = m, baseC0 = prevC0, index = t})
+		prevPart = seg
+		prevC0 = CFrame.new(0, 0, 1.6) * CFrame.Angles(math.rad(-8), 0, 0)
+	end
+
+	local smokeAnchor = Instance.new("Part")
+	smokeAnchor.Name = "ActiveSmoke_" .. player.Name
+	smokeAnchor.Size = Vector3.new(1, 1, 1)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanCollide = false
+	smokeAnchor.Massless = true
+	smokeAnchor.Parent = MorphFolder
+
+	local sw = Instance.new("Weld")
+	sw.Part0 = root
+	sw.Part1 = smokeAnchor
+	sw.Parent = smokeAnchor
+
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(255, 35, 35)
+	smoke.Size = 4.5
+	smoke.Opacity = 0.55
+	smoke.RiseVelocity = 3
+	smoke.Parent = smokeAnchor
+
+	return {
+		model = tiger,
+		body = body,
+		headMotor = headMotor,
+		legs = legs,
+		tail = tailSegments,
+	}
+end
+
+local function buildBirdModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local bird = Instance.new("Model")
+	bird.Name = "ActiveMorph_" .. player.Name
+	bird.Parent = MorphFolder
+
+	local featherGreen = Color3.fromRGB(45, 215, 95)
+	local wingTip = Color3.fromRGB(20, 110, 50)
+	local beakColor = Color3.fromRGB(255, 195, 30)
+
+	local function makePart(name, size, color, mat)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = bird
+		return p
+	end
+
+	local torso = makePart("BirdTorso", Vector3.new(2.2, 2.0, 3.6), featherGreen)
+	local tw = Instance.new("Weld")
+	tw.Part0 = root
+	tw.Part1 = torso
+	tw.Parent = torso
+
+	local head = makePart("BirdHead", Vector3.new(1.5, 1.5, 1.6), featherGreen)
+	local hw = Instance.new("Weld")
+	hw.Part0 = torso
+	hw.Part1 = head
+	hw.C0 = CFrame.new(0, 0.7, -2.1)
+	hw.Parent = head
+
+	local beak = makePart("Beak", Vector3.new(0.65, 0.55, 1.2), beakColor)
+	local bw = Instance.new("Weld")
+	bw.Part0 = head
+	bw.Part1 = beak
+	bw.C0 = CFrame.new(0, -0.1, -1.2)
+	bw.Parent = beak
+
+	local leftWing = makePart("LeftWing", Vector3.new(5.5, 0.35, 2.4), featherGreen)
+	local lwMotor = Instance.new("Motor6D")
+	lwMotor.Part0 = torso
+	lwMotor.Part1 = leftWing
+	lwMotor.C0 = CFrame.new(-1.1, 0.4, -0.2)
+	lwMotor.Parent = leftWing
+
+	local rightWing = makePart("RightWing", Vector3.new(5.5, 0.35, 2.4), featherGreen)
+	local rwMotor = Instance.new("Motor6D")
+	rwMotor.Part0 = torso
+	rwMotor.Part1 = rightWing
+	rwMotor.C0 = CFrame.new(1.1, 0.4, -0.2)
+	rwMotor.Parent = rightWing
+
+	local tail = makePart("BirdTail", Vector3.new(1.8, 0.25, 2.2), wingTip)
+	local tailW = Instance.new("Weld")
+	tailW.Part0 = torso
+	tailW.Part1 = tail
+	tailW.C0 = CFrame.new(0, 0.1, 2.6)
+	tailW.Parent = tail
+
+	local smokeAnchor = Instance.new("Part")
+	smokeAnchor.Name = "ActiveSmoke_" .. player.Name
+	smokeAnchor.Size = Vector3.new(1, 1, 1)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanCollide = false
+	smokeAnchor.Massless = true
+	smokeAnchor.Parent = MorphFolder
+
+	local sw = Instance.new("Weld")
+	sw.Part0 = root
+	sw.Part1 = smokeAnchor
+	sw.Parent = smokeAnchor
+
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(40, 255, 90)
+	smoke.Size = 4.5
+	smoke.Opacity = 0.55
+	smoke.RiseVelocity = 3
+	smoke.Parent = smokeAnchor
+
+	return {
+		model = bird,
+		lwMotor = lwMotor,
+		rwMotor = rwMotor,
+	}
+end
+
+--------------------------------------------------
+-- โมเดลแปลงร่างเป็นงู + แสงทรงกลมแบนบางแนวตั้งลงจากฟ้า + ล็อคกล้อง + โผล่จากพื้นตั้งแต่หัวจนเห็นหาง
+--------------------------------------------------
+local function getGroundAtPosition(char, pos)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {char, MorphFolder}
+	local hit = Workspace:Raycast(pos + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), params)
+	if hit then
+		return hit.Position.Y
+	end
+	return pos.Y - 3
+end
+
+local function buildSnakeModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local snake = Instance.new("Model")
+	snake.Name = "ActiveMorph_" .. player.Name
+	snake.Parent = MorphFolder
+
+	local scaleGreen = Color3.fromRGB(36, 168, 72)
+	local bellyLime = Color3.fromRGB(115, 225, 105)
+	local darkPattern = Color3.fromRGB(18, 68, 34)
+	local eyeGold = Color3.fromRGB(255, 215, 40)
+
+	local function makePart(name, size, color, mat, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.Shape = shape or Enum.PartType.Block
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = snake
+		return p
+	end
+
+	-- หัวและลำตัววางเรียงตามแกน Z (หัวอยู่ด้านหน้า -Z, ลำตัวและหางไล่ไปด้านหลัง +Z)
+	local head = makePart("SnakeHead", Vector3.new(2.1, 1.5, 2.7), scaleGreen, Enum.Material.Cobblestone, Enum.PartType.Block)
+	local headWeld = Instance.new("Weld")
+	headWeld.Part0 = root
+	headWeld.Part1 = head
+	headWeld.C0 = CFrame.new(0, 0.2, -2.4)
+	headWeld.Parent = head
+
+	local jaw = makePart("SnakeBellyJaw", Vector3.new(1.7, 0.55, 2.3), bellyLime, Enum.Material.SmoothPlastic, Enum.PartType.Block)
+	local jawWeld = Instance.new("Weld")
+	jawWeld.Part0 = head
+	jawWeld.Part1 = jaw
+	jawWeld.C0 = CFrame.new(0, -0.55, 0.05)
+	jawWeld.Parent = jaw
+
+	for _, side in ipairs({-1, 1}) do
+		local eye = makePart("SnakeEye_" .. side, Vector3.new(0.32, 0.32, 0.36), eyeGold, Enum.Material.Neon, Enum.PartType.Ball)
+		local ew = Instance.new("Weld")
+		ew.Part0 = head
+		ew.Part1 = eye
+		ew.C0 = CFrame.new(side * 0.92, 0.28, -0.55)
+		ew.Parent = eye
+	end
+
+	local tongue = makePart("SnakeTongue", Vector3.new(0.16, 0.08, 1.3), Color3.fromRGB(235, 45, 75), Enum.Material.Neon, Enum.PartType.Block)
+	local tongueMotor = Instance.new("Motor6D")
+	tongueMotor.Part0 = head
+	tongueMotor.Part1 = tongue
+	tongueMotor.C0 = CFrame.new(0, -0.18, -1.85)
+	tongueMotor.Parent = tongue
+
+	-- ข้อปล้องลำตัวและหาง 12 ปล้อง ไล่จากหัวไปยังปลายหาง
+	local segments = {}
+	local segCount = 12
+	for i = 1, segCount do
+		local tRatio = (i - 1) / (segCount - 1)
+		local radius = 1.95 * (1 - tRatio * 0.78)
+		local segLen = 1.65 * (1 - tRatio * 0.25)
+		local zPos = -0.7 + (i - 1) * 1.48
+
+		local seg = makePart(
+			"SnakeSeg_" .. i,
+			Vector3.new(radius, radius * 0.86, segLen),
+			(i % 2 == 0) and darkPattern or scaleGreen,
+			Enum.Material.Cobblestone,
+			Enum.PartType.Ball
+		)
+		local motor = Instance.new("Motor6D")
+		motor.Part0 = root
+		motor.Part1 = seg
+		motor.C0 = CFrame.new(0, 0.05, zPos)
+		motor.Parent = seg
+
+		table.insert(segments, {
+			part = seg,
+			motor = motor,
+			baseC0 = motor.C0,
+			index = i,
+			tRatio = tRatio,
+		})
+	end
+
+	local smokeAnchor = Instance.new("Part")
+	smokeAnchor.Name = "ActiveSmoke_" .. player.Name
+	smokeAnchor.Size = Vector3.new(1, 1, 1)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanCollide = false
+	smokeAnchor.Massless = true
+	smokeAnchor.Parent = MorphFolder
+
+	local sw = Instance.new("Weld")
+	sw.Part0 = root
+	sw.Part1 = smokeAnchor
+	sw.Parent = smokeAnchor
+
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(55, 235, 110)
+	smoke.Size = 4.0
+	smoke.Opacity = 0.5
+	smoke.RiseVelocity = 2.5
+	smoke.Parent = smokeAnchor
+
+	return {
+		model = snake,
+		head = head,
+		headWeld = headWeld,
+		jaw = jaw,
+		tongueMotor = tongueMotor,
+		segments = segments,
+	}
+end
+
+local function runSnakeDescentAndEmerge(char, hum, root)
+	local cam = getCamera()
+	if not char or not hum or not root or not cam then return nil end
+
+	State.IsTransforming = true
+	State.HoverCFrame = nil
+
+	-- ซ่อนตัวละครเดิมตั้งแต่เริ่มแปลงร่าง
+	hideOriginalBody(char)
+	local groundY = getGroundAtPosition(char, root.Position)
+	local groundPos = Vector3.new(root.Position.X, groundY + 1.15, root.Position.Z)
+
+	-- ตรึงตัวละครให้อยู่กับที่บนพื้นช่วงแสงลงมาและงูโผล่
+	local flatLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flatLook.Magnitude < 0.01 then
+		flatLook = Vector3.new(0, 0, -1)
+	else
+		flatLook = flatLook.Unit
+	end
+	local anchorCf = CFrame.lookAt(groundPos, groundPos + flatLook)
+	root.CFrame = anchorCf
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+
+	local oldCamType = cam.CameraType
+	local oldCamSubject = cam.CameraSubject
+	cam.CameraType = Enum.CameraType.Scriptable
+
+	-- แสงทรงกลมแบนๆ บางๆ แนวตั้ง: ใช้ทรงกระบอกที่หมุนแกน Z ให้หน้าตัดวงกลมตั้งฉากกับพื้น และบีบความหนาให้บางเหมือนแผ่นแสง
+	local startHeight = 85
+	local discStartPos = Vector3.new(groundPos.X, groundY + startHeight, groundPos.Z)
+	local discEndPos = Vector3.new(groundPos.X, groundY + 1.2, groundPos.Z)
+
+	local discBeam = Instance.new("Part")
+	discBeam.Name = "FFH4X_SnakeDiscBeam"
+	discBeam.Anchored = true
+	discBeam.CanCollide = false
+	discBeam.Material = Enum.Material.Neon
+	discBeam.Color = Color3.fromRGB(85, 255, 145)
+	discBeam.Transparency = 0.18
+	discBeam.Shape = Enum.PartType.Cylinder
+	-- สำหรับ Cylinder ใน Roblox: ความยาวแกน X คือความหนาของแผ่นแสง (บางๆ), แกน Y และ Z คือรัศมีวงกลมแบน
+	discBeam.Size = Vector3.new(0.45, 15, 15)
+	discBeam.CFrame = CFrame.lookAt(discStartPos, discStartPos + flatLook) * CFrame.Angles(0, math.rad(90), 0)
+	discBeam.Parent = MorphFolder
+
+	playSound(root, "rbxassetid://138186576", 3.2, 1.15)
+
+	-- ค่อยๆ เลื่อนแสงลงมาจากฟ้าช้าๆ พร้อมล็อคหน้าจอให้ตามลงมาพร้อมกับแสง
+	local descendSteps = 95
+	for i = 1, descendSteps do
+		if not State.MorphSnake or not discBeam.Parent then break end
+		local alpha = i / descendSteps
+		-- ค่อยๆ ลงช้าๆ แบบนุ่มนวล
+		local smoothAlpha = alpha * alpha * (3 - 2 * alpha)
+		local currentPos = discStartPos:Lerp(discEndPos, smoothAlpha)
+		discBeam.CFrame = CFrame.lookAt(currentPos, currentPos + flatLook) * CFrame.Angles(0, math.rad(90), 0)
+
+		-- ล็อคหน้าจอลงมาพร้อมกับแสงตลอดเวลา
+		local camPos = currentPos + Vector3.new(0, 4.5, 14)
+		local camFocus = currentPos - Vector3.new(0, 1.5, 0)
+		cam.CFrame = CFrame.lookAt(camPos, camFocus)
+		RunService.RenderStepped:Wait()
+	end
+
+	if not State.MorphSnake then
+		if discBeam and discBeam.Parent then discBeam:Destroy() end
+		cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+		cam.CameraSubject = oldCamSubject
+		State.IsTransforming = false
+		return nil
+	end
+
+	-- แสงถึงพื้นแล้ว: ทำให้ตัวละครผู้ใช้หายไปและสร้างโมเดลงูที่ซ่อนอยู่ใต้พื้นก่อน
+	hideOriginalBody(char)
+	local snakeRig = buildSnakeModel(char, root)
+
+	-- ซ่อนชิ้นส่วนงูไว้ใต้พื้นก่อน แล้วค่อยๆ โผล่จากพื้นตั้งแต่หัวจนเห็นหาง
+	local partsToReveal = {}
+	table.insert(partsToReveal, {part = snakeRig.head, origC0 = CFrame.new(0, 0.2, -2.4), isHead = true, motor = nil, weld = snakeRig.head:FindFirstChildOfClass("Weld")})
+	table.insert(partsToReveal, {part = snakeRig.jaw, origC0 = CFrame.new(0, -0.55, 0.05), isHead = false, motor = nil, weld = snakeRig.jaw:FindFirstChildOfClass("Weld")})
+	for _, segData in ipairs(snakeRig.segments) do
+		table.insert(partsToReveal, {
+			part = segData.part,
+			origC0 = segData.baseC0,
+			isHead = false,
+			motor = segData.motor,
+			weld = nil,
+		})
+	end
+
+	for _, item in ipairs(partsToReveal) do
+		item.part.Transparency = 1
+		if item.motor then
+			item.motor.C0 = item.origC0 * CFrame.new(0, -8.5, 0)
+		end
+	end
+
+	playSound(root, "rbxassetid://142070127", 2.4, 1.25)
+
+	-- ไล่โผล่จากหัวไปยังหางทีละปล้องจนครบถึงหาง
+	for idx, item in ipairs(partsToReveal) do
+		if not State.MorphSnake then break end
+		item.part.Transparency = 0
+		if item.part.Name == "SnakeTongue" then
+			item.part.Transparency = 0
+		end
+		if item.motor then
+			TweenService:Create(item.motor, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				C0 = item.origC0
+			}):Play()
+		end
+		-- ขยายแผ่นแสงให้สว่างจางหายไปพร้อมกับที่งูโผล่ขึ้นมาจากพื้น
+		if discBeam and discBeam.Parent then
+			local expandScale = 15 + idx * 1.4
+			TweenService:Create(discBeam, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.35, expandScale, expandScale),
+				Transparency = math.min(0.95, 0.22 + (idx / #partsToReveal) * 0.75)
+			}):Play()
+		end
+		local dtStep = RunService.RenderStepped:Wait()
+		cam.CFrame = CFrame.lookAt(groundPos + Vector3.new(0, 5.5, 13.5), groundPos + Vector3.new(0, 0.5, -1.5))
+	end
+
+	task.wait(0.25)
+	if discBeam and discBeam.Parent then
+		discBeam:Destroy()
+	end
+
+	-- คืนกล้องให้ผู้เล่นบังคับได้ตามปกติ
+	cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+	cam.CameraSubject = hum
+	State.IsTransforming = false
+
+	return snakeRig
+end
+
+local function runDescentSequence(beamColor, skyColor, shakeTime, explosionColor)
+	local char = getChar()
+	local root = getRoot(char)
+	local hum = getHumanoid(char)
+	local cam = getCamera()
+	if not char or not root or not hum then return end
+
+	State.IsTransforming = true
+	State.HoverCFrame = nil
+
+	pcall(function()
+		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, true)
+		hum.PlatformStand = false
+		root.Anchored = false
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end)
+
+	saveLightingOnce()
+
+	pcall(function()
+		Lighting.ClockTime = 14
+		Lighting.FogColor = skyColor
+		Lighting.FogEnd = 450
+		Lighting.Ambient = skyColor * 0.45
+		Lighting.OutdoorAmbient = skyColor * 0.6
+
+		local atmo = Lighting:FindFirstChild("FFH4X_Atmo") or Instance.new("Atmosphere")
+		atmo.Name = "FFH4X_Atmo"
+		atmo.Color = skyColor
+		atmo.Decay = skyColor * 0.7
+		atmo.Density = 0.35
+		atmo.Parent = Lighting
+	end)
+
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = hum
+		local skyLookPos = root.Position + Vector3.new(0, 140, -30)
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 8, 10), skyLookPos)
+	end
+
+	playSound(root, "rbxassetid://138186576", 3.5, 1.0)
+	local boooSound = playSound(root, "rbxassetid://12222208", 2.5, 2.2)
+
+	task.wait(0.85)
+
+	local targetPos = root.Position
+	local startBeamPos = targetPos + Vector3.new(0, 120, 0)
+
+	local beamPart = Instance.new("Part")
+	beamPart.Name = "FFH4X_Beam"
+	beamPart.Anchored = true
+	beamPart.CanCollide = false
+	beamPart.Material = Enum.Material.Neon
+	beamPart.Color = beamColor
+	beamPart.Transparency = 0.25
+	beamPart.Size = Vector3.new(7, 120, 7)
+	beamPart.Position = startBeamPos
+	beamPart.Parent = MorphFolder
+
+	local steps = 45
+	for i = 1, steps do
+		if not beamPart.Parent then break end
+		local alpha = i / steps
+		local currentPos = startBeamPos:Lerp(targetPos + Vector3.new(0, 35, 0), alpha)
+		beamPart.Position = currentPos
+		if cam then
+			cam.CFrame = CFrame.lookAt(
+				currentPos + Vector3.new(0, 10, 16),
+				currentPos - Vector3.new(0, 12, 0)
+			)
+		end
+		RunService.RenderStepped:Wait()
+	end
+
+	if boooSound and boooSound.Parent then
+		pcall(function() boooSound:Stop() end)
+		boooSound:Destroy()
+	end
+
+	local burst = Instance.new("Part")
+	burst.Name = "FFH4X_Burst"
+	burst.Anchored = true
+	burst.CanCollide = false
+	burst.Material = Enum.Material.Neon
+	burst.Color = explosionColor
+	burst.Transparency = 0.15
+	burst.Shape = Enum.PartType.Ball
+	burst.Size = Vector3.new(4, 4, 4)
+	burst.CFrame = CFrame.new(targetPos)
+	burst.Parent = MorphFolder
+
+	playSound(root, "rbxassetid://142070127", 3.5, 0.9)
+
+	TweenService:Create(burst, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(26, 26, 26),
+		Transparency = 1
+	}):Play()
+
+	task.delay(0.7, function()
+		if burst and burst.Parent then burst:Destroy() end
+	end)
+
+	task.delay(1.0, function()
+		if beamPart and beamPart.Parent then beamPart:Destroy() end
+	end)
+
+	local elapsed = 0
+	local dur = math.min(shakeTime or 2.5, 2.5)
+	while elapsed < dur do
+		local dt = RunService.RenderStepped:Wait()
+		elapsed += dt
+		if cam then
+			local mag = 0.75 * (1 - (elapsed / dur) * 0.5)
+			local offset = Vector3.new(
+				(math.random() * 2 - 1) * mag,
+				(math.random() * 2 - 1) * mag,
+				0
+			)
+			cam.CFrame = CFrame.lookAt(targetPos + Vector3.new(0, 8, 15), targetPos) * CFrame.new(offset)
+		end
+	end
+
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = hum
+	end
+	State.IsTransforming = false
+end
+
+--------------------------------------------------
+-- ระบบแปลงร่างเป็นมังกรทอง (อวกาศ -> ดวงอาทิตย์ระเบิด -> ดวงจันทร์แตก -> โค้งรอบโลก -> เงาเข้าตัว + เลี้ยวโค้ง & ขนาด 1-1000)
+--------------------------------------------------
+local function getDragonScaleMultiplier()
+	-- แปลงค่าตัวเลข 1-1000 เป็นสเกลโมเดล (ค่าเริ่มต้น 120 = ขนาดมาตรฐานใหญ่สมจริง ~1.0x)
+	local clamped = math.clamp(tonumber(State.DragonScale) or 120, 1, 1000)
+	return math.max(0.18, clamped / 120)
+end
+
+local function createScreenDimOverlay()
+	local pGui = player:FindFirstChild("PlayerGui")
+	if not pGui then return nil, nil end
+	local oldDim = pGui:FindFirstChild("FFH4X_DragonScreenDim")
+	if oldDim then oldDim:Destroy() end
+
+	local dimGui = Instance.new("ScreenGui")
+	dimGui.Name = "FFH4X_DragonScreenDim"
+	dimGui.ResetOnSpawn = false
+	dimGui.IgnoreGuiInset = true
+	dimGui.DisplayOrder = 9999
+	dimGui.Parent = pGui
+
+	local dimFrame = Instance.new("Frame")
+	dimFrame.Name = "DimFrame"
+	dimFrame.Size = UDim2.new(1, 0, 1, 0)
+	dimFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	dimFrame.BackgroundTransparency = 1
+	dimFrame.BorderSizePixel = 0
+	dimFrame.Parent = dimGui
+
+	return dimGui, dimFrame
+end
+
+local function fadeScreenDim(dimFrame, targetTransp, duration)
+	if not dimFrame or not dimFrame.Parent then return end
+	local tw = TweenService:Create(
+		dimFrame,
+		TweenInfo.new(duration or 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{ BackgroundTransparency = targetTransp }
+	)
+	tw:Play()
+	tw.Completed:Wait()
+end
+
+-- สร้างโมเดลมังกรทองสมจริง ประกอบไปด้วย: หัวมังกรทองมีเขา/แผงคอ/ตาเรืองแสง, ลำตัวปล้องหลายส่วนสำหรับเลี้ยวโค้ง S-curve, ปีกมังกรทอง 2 ข้าง, ขา 4 ข้าง และหางยาวมีหนามทอง
+local function buildRealisticGoldenDragonModel(parentContainer, scaleMult, isAnchored, attachRoot)
+	local s = math.max(0.18, scaleMult or 1)
+	local dragonModel = Instance.new("Model")
+	dragonModel.Name = attachRoot and ("ActiveMorph_" .. player.Name) or "RealisticGoldenDragon"
+	dragonModel.Parent = parentContainer
+
+	local goldMain = Color3.fromRGB(255, 196, 42)
+	local goldBright = Color3.fromRGB(255, 235, 120)
+	local goldDeep = Color3.fromRGB(195, 125, 15)
+	local flameGlow = Color3.fromRGB(255, 125, 20)
+	local eyeCrimsonGold = Color3.fromRGB(255, 65, 25)
+
+	local function makeDragonPart(name, sizeVec, colorVal, matVal, shapeVal, transVal)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = sizeVec * s
+		p.Color = colorVal
+		p.Material = matVal or Enum.Material.Metal
+		p.Shape = shapeVal or Enum.PartType.Block
+		p.Transparency = transVal or 0
+		p.Anchored = isAnchored and true or false
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = dragonModel
+		return p
+	end
+
+	-- Anchor / Root ส่วนอกมังกร
+	local chest = makeDragonPart("DragonChest", Vector3.new(3.4, 3.0, 4.2), goldMain, Enum.Material.Metal, Enum.PartType.Block, 0)
+	local chestPointLight = Instance.new("PointLight")
+	chestPointLight.Name = "DragonGoldenLight"
+	chestPointLight.Color = goldBright
+	chestPointLight.Brightness = 4.5
+	chestPointLight.Range = math.clamp(24 * s, 8, 120)
+	chestPointLight.Parent = chest
+
+	if not isAnchored and attachRoot then
+		local rootWeld = Instance.new("Weld")
+		rootWeld.Name = "DragonRootWeld"
+		rootWeld.Part0 = attachRoot
+		rootWeld.Part1 = chest
+		rootWeld.C0 = CFrame.new(0, 0.4 * s, 0)
+		rootWeld.Parent = chest
+	end
+
+	-- หัวมังกรทองสมจริง + เขาโค้ง + แผงคอทอง + ตาเรืองแสง
+	local neck = makeDragonPart("DragonNeck", Vector3.new(2.2, 2.1, 3.2), goldDeep, Enum.Material.Metal, Enum.PartType.Block, 0)
+	local neckJoint = Instance.new("Motor6D")
+	neckJoint.Part0 = chest
+	neckJoint.Part1 = neck
+	neckJoint.C0 = CFrame.new(0, 0.9 * s, -2.8 * s) * CFrame.Angles(math.rad(14), 0, 0)
+	neckJoint.Parent = neck
+
+	local head = makeDragonPart("DragonHead", Vector3.new(2.6, 2.2, 3.6), goldMain, Enum.Material.Metal, Enum.PartType.Block, 0)
+	local headJoint = Instance.new("Motor6D")
+	headJoint.Part0 = neck
+	headJoint.Part1 = head
+	headJoint.C0 = CFrame.new(0, 0.55 * s, -2.5 * s) * CFrame.Angles(math.rad(-10), 0, 0)
+	headJoint.Parent = head
+
+	local snout = makeDragonPart("DragonSnout", Vector3.new(1.8, 1.2, 2.4), goldBright, Enum.Material.Metal, Enum.PartType.Block, 0)
+	local snoutWeld = Instance.new("Weld")
+	snoutWeld.Part0 = head
+	snoutWeld.Part1 = snout
+	snoutWeld.C0 = CFrame.new(0, -0.32 * s, -2.5 * s)
+	snoutWeld.Parent = snout
+
+	for _, side in ipairs({-1, 1}) do
+		local horn = makeDragonPart("DragonHorn_" .. side, Vector3.new(0.45, 0.45, 3.4), goldBright, Enum.Material.Neon, Enum.PartType.Block, 0)
+		local hw = Instance.new("Weld")
+		hw.Part0 = head
+		hw.Part1 = horn
+		hw.C0 = CFrame.new(side * 0.95 * s, 1.35 * s, 0.6 * s) * CFrame.Angles(math.rad(34), side * math.rad(12), 0)
+		hw.Parent = horn
+
+		local eye = makeDragonPart("DragonEye_" .. side, Vector3.new(0.36, 0.28, 0.45), eyeCrimsonGold, Enum.Material.Neon, Enum.PartType.Ball, 0)
+		local ew = Instance.new("Weld")
+		ew.Part0 = head
+		ew.Part1 = eye
+		ew.C0 = CFrame.new(side * 1.25 * s, 0.35 * s, -1.35 * s)
+		ew.Parent = eye
+
+		-- แผงคอ/หนามข้างหัว
+		local crest = makeDragonPart("DragonCrest_" .. side, Vector3.new(0.3, 1.4, 2.2), flameGlow, Enum.Material.Neon, Enum.PartType.Block, 0)
+		local cw = Instance.new("Weld")
+		cw.Part0 = neck
+		cw.Part1 = crest
+		cw.C0 = CFrame.new(side * 1.15 * s, 0.7 * s, 0) * CFrame.Angles(0, 0, side * math.rad(-25))
+		cw.Parent = crest
+	end
+
+	-- ปีกมังกรทอง 2 ข้าง (ปีกใน + ปีกนอก)
+	local wings = {}
+	for _, side in ipairs({-1, 1}) do
+		local innerWing = makeDragonPart("InnerWing_" .. side, Vector3.new(6.2, 0.35, 3.4), goldMain, Enum.Material.Metal, Enum.PartType.Block, 0)
+		local iwMotor = Instance.new("Motor6D")
+		iwMotor.Part0 = chest
+		iwMotor.Part1 = innerWing
+		iwMotor.C0 = CFrame.new(side * 1.65 * s, 0.95 * s, -0.3 * s)
+		iwMotor.Parent = innerWing
+
+		local outerWing = makeDragonPart("OuterWing_" .. side, Vector3.new(6.8, 0.28, 2.6), goldBright, Enum.Material.Neon, Enum.PartType.Block, 0.12)
+		local owMotor = Instance.new("Motor6D")
+		owMotor.Part0 = innerWing
+		owMotor.Part1 = outerWing
+		owMotor.C0 = CFrame.new(side * 5.6 * s, 0, -0.35 * s)
+		owMotor.Parent = outerWing
+
+		table.insert(wings, {
+			side = side,
+			innerMotor = iwMotor,
+			outerMotor = owMotor,
+			baseInner = iwMotor.C0,
+			baseOuter = owMotor.C0,
+		})
+	end
+
+	-- ขามังกรทอง 4 ข้าง
+	local limbs = {}
+	local limbSpecs = {
+		{name = "FrontL", off = Vector3.new(-1.85, -1.35, -1.45), isFront = true, side = -1},
+		{name = "FrontR", off = Vector3.new(1.85, -1.35, -1.45), isFront = true, side = 1},
+		{name = "BackL", off = Vector3.new(-1.85, -1.35, 1.55), isFront = false, side = -1},
+		{name = "BackR", off = Vector3.new(1.85, -1.35, 1.55), isFront = false, side = 1},
+	}
+	for _, spec in ipairs(limbSpecs) do
+		local legPart = makeDragonPart("DragonLeg_" .. spec.name, Vector3.new(0.95, 2.6, 1.05), goldDeep, Enum.Material.Metal, Enum.PartType.Block, 0)
+		local lMotor = Instance.new("Motor6D")
+		lMotor.Part0 = chest
+		lMotor.Part1 = legPart
+		lMotor.C0 = CFrame.new(spec.off * s)
+		lMotor.Parent = legPart
+
+		local claw = makeDragonPart("DragonClaw_" .. spec.name, Vector3.new(0.7, 0.45, 1.1), goldBright, Enum.Material.Neon, Enum.PartType.Block, 0)
+		local clWeld = Instance.new("Weld")
+		clWeld.Part0 = legPart
+		clWeld.Part1 = claw
+		clWeld.C0 = CFrame.new(0, -1.35 * s, -0.35 * s)
+		clWeld.Parent = claw
+
+		table.insert(limbs, {
+			name = spec.name,
+			motor = lMotor,
+			baseC0 = lMotor.C0,
+			isFront = spec.isFront,
+			side = spec.side,
+		})
+	end
+
+	-- ปล้องลำตัวและหางยาว 10 ปล้อง สำหรับเลี้ยวโค้ง S-curve และหันตามหน้าจอแบบโค้ง
+	local bodySegments = {}
+	local segCount = 10
+	for i = 1, segCount do
+		local ratio = (i - 1) / (segCount - 1)
+		local segW = (3.1 * (1 - ratio * 0.72)) * s
+		local segH = (2.7 * (1 - ratio * 0.72)) * s
+		local segL = (2.5 * (1 - ratio * 0.25)) * s
+		local seg = makeDragonPart(
+			"DragonSeg_" .. i,
+			Vector3.new(segW, segH, segL),
+			(i % 2 == 0) and goldMain or goldBright,
+			Enum.Material.Metal,
+			Enum.PartType.Block,
+			0
+		)
+
+		-- ครีบหนามทองด้านบนแต่ละปล้อง
+		local spine = makeDragonPart(
+			"DragonSpine_" .. i,
+			Vector3.new(0.32 * (1 - ratio * 0.5) * s, (1.25 * (1 - ratio * 0.45)) * s, 0.75 * s),
+			flameGlow,
+			Enum.Material.Neon,
+			Enum.PartType.Block,
+			0
+		)
+		local spWeld = Instance.new("Weld")
+		spWeld.Part0 = seg
+		spWeld.Part1 = spine
+		spWeld.C0 = CFrame.new(0, (segH * 0.5) + (0.45 * s), 0) * CFrame.Angles(math.rad(-25), 0, 0)
+		spWeld.Parent = spine
+
+		local segMotor = Instance.new("Motor6D")
+		segMotor.Part0 = chest
+		segMotor.Part1 = seg
+		local baseC0 = CFrame.new(0, (0.25 - ratio * 0.35) * s, (2.4 + (i - 1) * 1.95) * s)
+		segMotor.C0 = baseC0
+		segMotor.Parent = seg
+
+		table.insert(bodySegments, {
+			index = i,
+			ratio = ratio,
+			part = seg,
+			motor = segMotor,
+			baseC0 = baseC0,
+		})
+	end
+
+	if not isAnchored then
+		local auraAnchor = Instance.new("Part")
+		auraAnchor.Name = "ActiveSmoke_" .. player.Name
+		auraAnchor.Size = Vector3.new(1, 1, 1)
+		auraAnchor.Transparency = 1
+		auraAnchor.CanCollide = false
+		auraAnchor.Massless = true
+		auraAnchor.Parent = MorphFolder
+
+		local aw = Instance.new("Weld")
+		aw.Part0 = chest
+		aw.Part1 = auraAnchor
+		aw.Parent = auraAnchor
+
+		local fire = Instance.new("Fire")
+		fire.Color = Color3.fromRGB(255, 200, 50)
+		fire.SecondaryColor = Color3.fromRGB(255, 110, 15)
+		fire.Size = math.clamp(5.5 * s, 1.5, 45)
+		fire.Heat = 6
+		fire.Parent = auraAnchor
+	end
+
+	return {
+		model = dragonModel,
+		chest = chest,
+		head = head,
+		snout = snout,
+		neckJoint = neckJoint,
+		baseNeckC0 = neckJoint.C0,
+		headJoint = headJoint,
+		baseHeadC0 = headJoint.C0,
+		wings = wings,
+		limbs = limbs,
+		segments = bodySegments,
+		scale = s,
+	}
+end
+
+local function positionAnchoredDragonLookingAt(dragonRig, posVec, lookTargetVec, rollRad)
+	if not dragonRig or not dragonRig.chest or not dragonRig.chest.Parent then return end
+	local baseCf = CFrame.lookAt(posVec, lookTargetVec)
+	if rollRad and rollRad ~= 0 then
+		baseCf = baseCf * CFrame.Angles(0, 0, rollRad)
+	end
+	dragonRig.chest.CFrame = baseCf
+
+	local t = os.clock()
+	for _, w in ipairs(dragonRig.wings) do
+		local flap = math.sin(t * 7) * 0.45
+		w.innerMotor.C0 = w.baseInner * CFrame.Angles(0, 0, w.side * flap)
+		w.outerMotor.C0 = w.baseOuter * CFrame.Angles(0, 0, w.side * (flap * 0.65))
+	end
+
+	for _, segData in ipairs(dragonRig.segments) do
+		-- จัดลำตัวและหางให้โค้งเป็นวง/โค้งตามทิศทางที่บิน
+		local curveAngle = math.sin(t * 4.5 - segData.index * 0.45) * 0.14
+		local lateralOffset = math.sin(segData.ratio * math.pi) * (1.25 * dragonRig.scale)
+		segData.motor.C0 = segData.baseC0
+			* CFrame.new(lateralOffset, math.sin(t * 5 - segData.index * 0.5) * 0.25 * dragonRig.scale, 0)
+			* CFrame.Angles(0, curveAngle, 0)
+	end
+end
+
+local function triggerExplosionVisualAndSound(centerPos, radiusScale, blastColor, shakeSeconds)
+	local rScale = radiusScale or 1
+	playSound(Workspace, "rbxassetid://142070127", 4.0, 0.72)
+	playSound(Workspace, "rbxassetid://138186576", 3.2, 0.85)
+
+	local blastBall = Instance.new("Part")
+	blastBall.Name = "FFH4X_CosmicBlast"
+	blastBall.Anchored = true
+	blastBall.CanCollide = false
+	blastBall.Material = Enum.Material.Neon
+	blastBall.Color = blastColor or Color3.fromRGB(255, 145, 25)
+	blastBall.Transparency = 0.05
+	blastBall.Shape = Enum.PartType.Ball
+	blastBall.Size = Vector3.new(6 * rScale, 6 * rScale, 6 * rScale)
+	blastBall.CFrame = CFrame.new(centerPos)
+	blastBall.Parent = MorphFolder
+
+	local shockRing = Instance.new("Part")
+	shockRing.Name = "FFH4X_CosmicShockRing"
+	shockRing.Anchored = true
+	shockRing.CanCollide = false
+	shockRing.Material = Enum.Material.Neon
+	shockRing.Color = Color3.fromRGB(255, 225, 110)
+	shockRing.Transparency = 0.15
+	shockRing.Shape = Enum.PartType.Cylinder
+	shockRing.Size = Vector3.new(1.5 * rScale, 12 * rScale, 12 * rScale)
+	shockRing.CFrame = CFrame.new(centerPos) * CFrame.Angles(0, 0, math.rad(90))
+	shockRing.Parent = MorphFolder
+
+	TweenService:Create(blastBall, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(135 * rScale, 135 * rScale, 135 * rScale),
+		Transparency = 1,
+	}):Play()
+
+	TweenService:Create(shockRing, TweenInfo.new(0.95, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.6 * rScale, 165 * rScale, 165 * rScale),
+		Transparency = 1,
+	}):Play()
+
+	task.delay(1.1, function()
+		if blastBall and blastBall.Parent then blastBall:Destroy() end
+		if shockRing and shockRing.Parent then shockRing:Destroy() end
+	end)
+
+	local cam = getCamera()
+	local dur = shakeSeconds or 3
+	local elapsed = 0
+	while elapsed < dur do
+		local dt = RunService.RenderStepped:Wait()
+		elapsed += dt
+		if cam then
+			local fade = 1 - (elapsed / dur) * 0.65
+			local mag = (1.65 * math.min(rScale, 1.5)) * fade
+			local shakeOff = Vector3.new(
+				(math.random() * 2 - 1) * mag,
+				(math.random() * 2 - 1) * mag,
+				(math.random() * 2 - 1) * mag * 0.4
+			)
+			cam.CFrame = cam.CFrame * CFrame.new(shakeOff)
+		end
+	end
+end
+
+local function runGoldenDragonCosmicIntroAndMorph(char, hum, root)
+	local cam = getCamera()
+	if not char or not hum or not root or not cam then return nil end
+
+	State.IsTransforming = true
+	State.HoverCFrame = nil
+	hideOriginalBody(char)
+
+	local oldCamType = cam.CameraType
+	local oldCamSubject = cam.CameraSubject
+	cam.CameraType = Enum.CameraType.Scriptable
+
+	local dimGui, dimFrame = createScreenDimOverlay()
+	saveLightingOnce()
+
+	-- ตั้งฉากอวกาศห่างไกลจากแมพปกติเพื่อไม่ให้ชนฉากพื้นดิน
+	local spaceOrigin = Vector3.new(0, 12000, 0)
+	local stageFolder = Instance.new("Folder")
+	stageFolder.Name = "FFH4X_DragonCosmicStage"
+	stageFolder.Parent = MorphFolder
+
+	-- ดวงดาวและวงโคจรสมจริงในอวกาศ
+	for i = 1, 90 do
+		local star = Instance.new("Part")
+		star.Name = "SpaceStar_" .. i
+		star.Anchored = true
+		star.CanCollide = false
+		star.Shape = Enum.PartType.Ball
+		star.Material = Enum.Material.Neon
+		star.Color = (i % 3 == 0) and Color3.fromRGB(255, 238, 185) or ((i % 2 == 0) and Color3.fromRGB(210, 230, 255) or Color3.fromRGB(255, 215, 165))
+		local sz = (i % 6 == 0) and 4.8 or ((i % 2 == 0) and 2.5 or 1.4)
+		star.Size = Vector3.new(sz, sz, sz)
+		local angle = (i / 90) * math.pi * 2
+		local radius = 135 + (i % 8) * 42
+		local yOff = ((i % 13) - 6) * 28
+		star.Position = spaceOrigin + Vector3.new(math.cos(angle) * radius, yOff, math.sin(angle) * radius)
+		star.Parent = stageFolder
+	end
+
+	-- วงโคจรสมจริง: วงโคจรหลัก + เส้นประวงโคจรดาวเคราะห์/ดวงจันทร์แบบ 3D
+	local orbitTilt = CFrame.Angles(math.rad(16), math.rad(8), math.rad(-10))
+	for _, rDist in ipairs({92, 148, 210}) do
+		local orbitRing = Instance.new("Part")
+		orbitRing.Name = "OrbitLine_" .. rDist
+		orbitRing.Anchored = true
+		orbitRing.CanCollide = false
+		orbitRing.Material = Enum.Material.Neon
+		orbitRing.Color = Color3.fromRGB(110, 165, 255)
+		orbitRing.Transparency = 0.62
+		orbitRing.Shape = Enum.PartType.Cylinder
+		orbitRing.Size = Vector3.new(0.35, rDist * 2, rDist * 2)
+		orbitRing.CFrame = CFrame.new(spaceOrigin) * orbitTilt * CFrame.Angles(0, 0, math.rad(90))
+		orbitRing.Parent = stageFolder
+
+		-- จุดดาวเคราะห์/ดาวบริวารบนวงโคจรเพื่อความสมจริง
+		local dotCount = 24
+		for dIdx = 1, dotCount do
+			local ang = (dIdx / dotCount) * math.pi * 2
+			local localPt = Vector3.new(math.cos(ang) * rDist, 0, math.sin(ang) * rDist)
+			local worldPt = (CFrame.new(spaceOrigin) * orbitTilt * CFrame.new(localPt)).Position
+			local orbDot = Instance.new("Part")
+			orbDot.Name = "OrbitNode_" .. rDist .. "_" .. dIdx
+			orbDot.Anchored = true
+			orbDot.CanCollide = false
+			orbDot.Shape = Enum.PartType.Ball
+			orbDot.Material = Enum.Material.Neon
+			orbDot.Color = Color3.fromRGB(150, 195, 255)
+			orbDot.Transparency = 0.35
+			orbDot.Size = Vector3.new(1.2, 1.2, 1.2)
+			orbDot.CFrame = CFrame.new(worldPt)
+			orbDot.Parent = stageFolder
+		end
+	end
+
+	-- ตำแหน่ง ดวงอาทิตย์, ดวงจันทร์ และ โลก 🌏 ในวงโคจรอวกาศ
+	local sunPos = spaceOrigin + Vector3.new(-145, 45, -70)
+	local moonPos = spaceOrigin + Vector3.new(135, -25, -45)
+	local earthPos = spaceOrigin + Vector3.new(0, -55, 95)
+
+	-- ดวงอาทิตย์สมจริง (แกนสว่างร้อนแรง + ชั้นเปลวโคโรนา + แสงสว่างรอบทิศ)
+	local sunPart = Instance.new("Part")
+	sunPart.Name = "CosmicSun"
+	sunPart.Anchored = true
+	sunPart.CanCollide = false
+	sunPart.Shape = Enum.PartType.Ball
+	sunPart.Material = Enum.Material.Neon
+	sunPart.Color = Color3.fromRGB(255, 190, 45)
+	sunPart.Size = Vector3.new(44, 44, 44)
+	sunPart.CFrame = CFrame.new(sunPos)
+	sunPart.Parent = stageFolder
+
+	local sunCorona = Instance.new("Part")
+	sunCorona.Name = "CosmicSunCorona"
+	sunCorona.Anchored = true
+	sunCorona.CanCollide = false
+	sunCorona.Shape = Enum.PartType.Ball
+	sunCorona.Material = Enum.Material.Neon
+	sunCorona.Color = Color3.fromRGB(255, 120, 20)
+	sunCorona.Transparency = 0.62
+	sunCorona.Size = Vector3.new(64, 64, 64)
+	sunCorona.CFrame = CFrame.new(sunPos)
+	sunCorona.Parent = stageFolder
+
+	local sunPointLight = Instance.new("PointLight")
+	sunPointLight.Color = Color3.fromRGB(255, 205, 110)
+	sunPointLight.Brightness = 15
+	sunPointLight.Range = 220
+	sunPointLight.Parent = sunPart
+
+	-- ดวงจันทร์สมจริง (พื้นผิวหินสีเทาเงิน + หลุมอุกกาบาต/แถบพื้นผิวสมจริง)
+	local moonPart = Instance.new("Part")
+	moonPart.Name = "CosmicMoon"
+	moonPart.Anchored = true
+	moonPart.CanCollide = false
+	moonPart.Shape = Enum.PartType.Ball
+	moonPart.Material = Enum.Material.Slate
+	moonPart.Color = Color3.fromRGB(205, 210, 220)
+	moonPart.Size = Vector3.new(22, 22, 22)
+	moonPart.CFrame = CFrame.new(moonPos)
+	moonPart.Parent = stageFolder
+
+	for crIdx, crSpec in ipairs({
+		{off = Vector3.new(-4.2, 3.8, -9.8), sz = Vector3.new(5.5, 5.2, 2.5), col = Color3.fromRGB(145, 150, 162)},
+		{off = Vector3.new(4.8, -2.5, -9.5), sz = Vector3.new(6.8, 6.2, 2.5), col = Color3.fromRGB(135, 140, 152)},
+		{off = Vector3.new(-1.5, -5.8, -9.2), sz = Vector3.new(4.2, 4.0, 2.2), col = Color3.fromRGB(155, 160, 172)},
+		{off = Vector3.new(2.2, 5.5, -9.1), sz = Vector3.new(3.6, 3.6, 2.2), col = Color3.fromRGB(140, 145, 158)},
+	}) do
+		local crater = Instance.new("Part")
+		crater.Name = "MoonCrater_" .. crIdx
+		crater.Anchored = true
+		crater.CanCollide = false
+		crater.Shape = Enum.PartType.Ball
+		crater.Material = Enum.Material.Rock
+		crater.Color = crSpec.col
+		crater.Size = crSpec.sz
+		crater.CFrame = CFrame.new(moonPos + crSpec.off)
+		crater.Parent = stageFolder
+	end
+
+	-- โลก (ผืนน้ำสีฟ้า + ทวีปสีเขียว + บรรยากาศเรืองแสง)
+	local earthPart = Instance.new("Part")
+	earthPart.Name = "CosmicEarth"
+	earthPart.Anchored = true
+	earthPart.CanCollide = false
+	earthPart.Shape = Enum.PartType.Ball
+	earthPart.Material = Enum.Material.SmoothPlastic
+	earthPart.Color = Color3.fromRGB(35, 125, 235)
+	earthPart.Size = Vector3.new(34, 34, 34)
+	earthPart.CFrame = CFrame.new(earthPos)
+	earthPart.Parent = stageFolder
+
+	for cIdx, cSpec in ipairs({
+		{off = Vector3.new(0, 6, -16.2), sz = Vector3.new(11, 9, 4)},
+		{off = Vector3.new(-9, -3, -14.5), sz = Vector3.new(8, 11, 4)},
+		{off = Vector3.new(10, 4, -14.0), sz = Vector3.new(9, 7, 4)},
+	}) do
+		local cont = Instance.new("Part")
+		cont.Name = "EarthContinent_" .. cIdx
+		cont.Anchored = true
+		cont.CanCollide = false
+		cont.Shape = Enum.PartType.Ball
+		cont.Material = Enum.Material.Grass
+		cont.Color = Color3.fromRGB(58, 175, 78)
+		cont.Size = cSpec.sz
+		cont.CFrame = CFrame.new(earthPos + cSpec.off)
+		cont.Parent = stageFolder
+	end
+
+	-- 1. ล็อคกล้องแล้วซูมออกไปเรื่อยๆ ออกนอกจักรวาลจนเห็นวงโคจร ดวงดาว และโลก
+	local zoomStart = spaceOrigin + Vector3.new(0, 12, 24)
+	local zoomEnd = spaceOrigin + Vector3.new(0, 48, 265)
+	for i = 1, 75 do
+		if not State.MorphDragon then break end
+		local a = i / 75
+		local smoothA = a * a * (3 - 2 * a)
+		local cPos = zoomStart:Lerp(zoomEnd, smoothA)
+		cam.CFrame = CFrame.lookAt(cPos, spaceOrigin)
+		RunService.RenderStepped:Wait()
+	end
+
+	if not State.MorphDragon then
+		stageFolder:Destroy()
+		if dimGui then dimGui:Destroy() end
+		cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+		cam.CameraSubject = hum
+		State.IsTransforming = false
+		return nil
+	end
+
+	-- 2. สร้างโมเดลมังกรทองสมจริง ค่อยๆ โผล่มาจากข้างหน้าจอ
+	local cosmicDragon = buildRealisticGoldenDragonModel(stageFolder, 1.45, true, nil)
+	local introStartPos = zoomEnd + Vector3.new(-42, -16, -55)
+	local introMidPos = zoomEnd + Vector3.new(0, 6, -95)
+	for i = 1, 45 do
+		if not State.MorphDragon then break end
+		local a = i / 45
+		local dPos = introStartPos:Lerp(introMidPos, a)
+		positionAnchoredDragonLookingAt(cosmicDragon, dPos, sunPos, 0)
+		cam.CFrame = CFrame.lookAt(zoomEnd, dPos:Lerp(sunPos, 0.35))
+		RunService.RenderStepped:Wait()
+	end
+
+	-- 3. มังกรค่อยๆ ลอยไปหาดวงอาทิตย์แล้วรัดเป็นวงกลมรอบดวงอาทิตย์ -> ดวงอาทิตย์ระเบิด + เสียงระเบิด + แสงสีส้มสว่างจ้า + จอสั่น 4 วิ
+	for i = 1, 40 do
+		if not State.MorphDragon then break end
+		local a = i / 40
+		local approachPos = introMidPos:Lerp(sunPos + Vector3.new(0, 0, 32), a)
+		positionAnchoredDragonLookingAt(cosmicDragon, approachPos, sunPos, 0)
+		cam.CFrame = CFrame.lookAt(approachPos + Vector3.new(12, 10, 48), sunPos)
+		RunService.RenderStepped:Wait()
+	end
+
+	local coilRadius = 31
+	for step = 1, 56 do
+		if not State.MorphDragon then break end
+		local theta = (step / 56) * math.pi * 2.2
+		local coilPos = sunPos + Vector3.new(math.cos(theta) * coilRadius, math.sin(theta * 1.5) * 8, math.sin(theta) * coilRadius)
+		local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
+		positionAnchoredDragonLookingAt(cosmicDragon, coilPos, coilPos + tangent * 15, math.rad(28))
+		cam.CFrame = CFrame.lookAt(sunPos + Vector3.new(42, 24, 68), sunPos)
+		RunService.RenderStepped:Wait()
+	end
+
+	if sunPart and sunPart.Parent then
+		sunPart:Destroy()
+	end
+	if sunCorona and sunCorona.Parent then
+		sunCorona:Destroy()
+	end
+	-- แสงสีส้มสว่างจ้าตอนดวงอาทิตย์ระเบิด
+	local orangeFlash = Instance.new("Part")
+	orangeFlash.Name = "SunOrangeFlash"
+	orangeFlash.Anchored = true
+	orangeFlash.CanCollide = false
+	orangeFlash.Shape = Enum.PartType.Ball
+	orangeFlash.Material = Enum.Material.Neon
+	orangeFlash.Color = Color3.fromRGB(255, 130, 15)
+	orangeFlash.Transparency = 0.08
+	orangeFlash.Size = Vector3.new(40, 40, 40)
+	orangeFlash.CFrame = CFrame.new(sunPos)
+	orangeFlash.Parent = stageFolder
+	TweenService:Create(orangeFlash, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(260, 260, 260),
+		Transparency = 1
+	}):Play()
+	triggerExplosionVisualAndSound(sunPos, 1.6, Color3.fromRGB(255, 135, 15), 4.0)
+	task.delay(1.3, function()
+		if orangeFlash and orangeFlash.Parent then orangeFlash:Destroy() end
+	end)
+
+	-- 4. ล็อคหันหน้าจอไปทางดวงจันทร์ แล้วมังกรค่อยๆ ลอยไปหารัดเป็นวงกลม -> ดวงจันทร์แตก + เสียงระเบิด + จอสั่น 3 วิ
+	local sunCoilEnd = sunPos + Vector3.new(coilRadius, 0, 0)
+	for i = 1, 45 do
+		if not State.MorphDragon then break end
+		local a = i / 45
+		local moveToMoon = sunCoilEnd:Lerp(moonPos + Vector3.new(0, 0, 18), a)
+		positionAnchoredDragonLookingAt(cosmicDragon, moveToMoon, moonPos, 0)
+		cam.CFrame = CFrame.lookAt(moveToMoon + Vector3.new(14, 12, 34), moonPos)
+		RunService.RenderStepped:Wait()
+	end
+
+	local moonCoilR = 16
+	for step = 1, 48 do
+		if not State.MorphDragon then break end
+		local theta = (step / 48) * math.pi * 2.1
+		local mCoilPos = moonPos + Vector3.new(math.cos(theta) * moonCoilR, math.sin(theta) * 5, math.sin(theta) * moonCoilR)
+		local mTangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
+		positionAnchoredDragonLookingAt(cosmicDragon, mCoilPos, mCoilPos + mTangent * 12, math.rad(25))
+		cam.CFrame = CFrame.lookAt(moonPos + Vector3.new(24, 16, 42), moonPos)
+		RunService.RenderStepped:Wait()
+	end
+
+	if moonPart and moonPart.Parent then
+		moonPart:Destroy()
+		for _, ch in ipairs(stageFolder:GetChildren()) do
+			if string.sub(ch.Name, 1, 11) == "MoonCrater_" then
+				ch:Destroy()
+			end
+		end
+		-- แตกเป็นชิ้นดวงจันทร์กระจาย
+		for f = 1, 14 do
+			local frag = Instance.new("Part")
+			frag.Name = "MoonShard_" .. f
+			frag.Anchored = true
+			frag.CanCollide = false
+			frag.Material = Enum.Material.SmoothPlastic
+			frag.Color = Color3.fromRGB(215, 220, 230)
+			frag.Size = Vector3.new(5, 5, 5)
+			frag.CFrame = CFrame.new(moonPos)
+			frag.Parent = stageFolder
+			local dirF = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit
+			TweenService:Create(frag, TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = moonPos + dirF * 55,
+				Transparency = 1
+			}):Play()
+		end
+	end
+	triggerExplosionVisualAndSound(moonPos, 1.15, Color3.fromRGB(210, 230, 255), 3.0)
+
+	-- 5. จอค่อยๆ มืดลง 2 วิ แล้วล็อคหันมาทางโลก 🌏 ให้มังกรค่อยๆ ลอยโค้ง ← ↓ → ↑ รอบโลกแล้วมีแสงสีทองสว่างออกมา
+	fadeScreenDim(dimFrame, 0.85, 1.0)
+	fadeScreenDim(dimFrame, 0.0, 1.0)
+
+	local earthCamPos = earthPos + Vector3.new(0, 18, 68)
+	cam.CFrame = CFrame.lookAt(earthCamPos, earthPos)
+
+	-- เส้นทางโค้งรอบโลก: ซ้าย (←) -> ลงล่าง (↓) -> ขวา (→) -> ขึ้นบน (↑) -> ลงล่าง (↓)
+	local orbitWaypoints = {
+		earthPos + Vector3.new(-34, 8, 12),   -- ซ้าย ←
+		earthPos + Vector3.new(-22, -26, 16),  -- ลงล่าง ↓
+		earthPos + Vector3.new(34, -10, 12),   -- ขวา →
+		earthPos + Vector3.new(16, 28, 14),    -- ขึ้นบน ↑
+		earthPos + Vector3.new(0, -24, 18),    -- ลงล่าง ↓
+	}
+
+	local prevWayPos = moonPos + Vector3.new(moonCoilR, 0, 0)
+	for wIdx, wayPos in ipairs(orbitWaypoints) do
+		if not State.MorphDragon then break end
+		local segSteps = 32
+		for sIdx = 1, segSteps do
+			if not State.MorphDragon then break end
+			local alpha = sIdx / segSteps
+			local arcLift = math.sin(alpha * math.pi) * 6.5
+			local curPos = prevWayPos:Lerp(wayPos, alpha) + Vector3.new(0, arcLift, 0)
+			local nextPos = prevWayPos:Lerp(wayPos, math.min(1, alpha + 0.08)) + Vector3.new(0, math.sin(math.min(1, alpha + 0.08) * math.pi) * 6.5, 0)
+			local lookPt = (nextPos - curPos).Magnitude > 0.05 and (curPos + (nextPos - curPos).Unit * 12) or earthPos
+			positionAnchoredDragonLookingAt(cosmicDragon, curPos, lookPt, math.rad(18))
+			cam.CFrame = CFrame.lookAt(earthCamPos, earthPos:Lerp(curPos, 0.35))
+			RunService.RenderStepped:Wait()
+		end
+		prevWayPos = wayPos
+	end
+
+	-- แสงสีทองสว่างออกมาจากตัวมังกร
+	local goldenAuraSphere = Instance.new("Part")
+	goldenAuraSphere.Name = "DragonGoldenBurstSphere"
+	goldenAuraSphere.Anchored = true
+	goldenAuraSphere.CanCollide = false
+	goldenAuraSphere.Shape = Enum.PartType.Ball
+	goldenAuraSphere.Material = Enum.Material.Neon
+	goldenAuraSphere.Color = Color3.fromRGB(255, 215, 55)
+	goldenAuraSphere.Transparency = 0.2
+	goldenAuraSphere.Size = Vector3.new(12, 12, 12)
+	goldenAuraSphere.CFrame = CFrame.new(prevWayPos)
+	goldenAuraSphere.Parent = stageFolder
+	playSound(Workspace, "rbxassetid://9118823101", 3.5, 1.05)
+	TweenService:Create(goldenAuraSphere, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(95, 95, 95),
+		Transparency = 1
+	}):Play()
+	task.wait(1.15)
+
+	-- 6. ทำให้จอค่อยๆ มืด 2 วิ แล้วล็อคกลับมายังตัวละครผู้ใช้ หันขึ้นฟ้าให้ท้องฟ้าเป็นสีทอง
+	fadeScreenDim(dimFrame, 1.0, 2.0)
+
+	if stageFolder and stageFolder.Parent then
+		stageFolder:Destroy()
+	end
+
+	pcall(function()
+		Lighting.ClockTime = 17.5
+		Lighting.FogColor = Color3.fromRGB(255, 195, 65)
+		Lighting.FogEnd = 420
+		Lighting.Ambient = Color3.fromRGB(255, 185, 55)
+		Lighting.OutdoorAmbient = Color3.fromRGB(255, 195, 65)
+		local atmo = Lighting:FindFirstChild("FFH4X_Atmo") or Instance.new("Atmosphere")
+		atmo.Name = "FFH4X_Atmo"
+		atmo.Color = Color3.fromRGB(255, 195, 55)
+		atmo.Decay = Color3.fromRGB(235, 145, 25)
+		atmo.Density = 0.32
+		atmo.Parent = Lighting
+	end)
+
+	local playerAnchorPos = root.Position
+	local skyTopPos = playerAnchorPos + Vector3.new(0, 95, 0)
+	local skyDragon = buildRealisticGoldenDragonModel(MorphFolder, 1.15, true, nil)
+	skyDragon.model.Name = "FFH4X_DragonSkyDescend"
+	positionAnchoredDragonLookingAt(skyDragon, skyTopPos, playerAnchorPos, 0)
+
+	cam.CFrame = CFrame.lookAt(playerAnchorPos + Vector3.new(0, 4, 8), skyTopPos)
+	fadeScreenDim(dimFrame, 0.0, 2.0)
+
+	-- 7. มังกรบินลงมาหาตัวละครผู้ใช้ช้าๆ พร้อมล็อคหน้าจอให้ลงมาพร้อมกับมังกร
+	local descendSteps = 90
+	for i = 1, descendSteps do
+		if not State.MorphDragon then break end
+		local a = i / descendSteps
+		local smoothA = a * a * (3 - 2 * a)
+		local dPos = skyTopPos:Lerp(playerAnchorPos + Vector3.new(0, 2.5, 0), smoothA)
+		positionAnchoredDragonLookingAt(skyDragon, dPos, playerAnchorPos, 0)
+		cam.CFrame = CFrame.lookAt(dPos + Vector3.new(0, 5.5, 15), dPos - Vector3.new(0, 1.5, 0))
+		RunService.RenderStepped:Wait()
+	end
+
+	-- 8. มังกรลงมาถึงตัวละครผู้ใช้ -> กลายเป็นเงาแล้วลอยเข้าไปในร่างผู้ใช้ -> จอค่อยๆ มืด 2 วิ -> กลายเป็นโมเดลมังกรทองที่ตัวละครผู้ใช้
+	if skyDragon and skyDragon.model then
+		for _, part in ipairs(skyDragon.model:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.Material = Enum.Material.SmoothPlastic
+				part.Color = Color3.fromRGB(12, 12, 16)
+				local pl = part:FindFirstChildOfClass("PointLight")
+				if pl then pl:Destroy() end
+			end
+		end
+		for sStep = 1, 24 do
+			if not State.MorphDragon then break end
+			local sAlpha = sStep / 24
+			local sPos = (playerAnchorPos + Vector3.new(0, 2.5, 0)):Lerp(playerAnchorPos, sAlpha)
+			positionAnchoredDragonLookingAt(skyDragon, sPos, playerAnchorPos + Vector3.new(0, 1, -5), 0)
+			RunService.RenderStepped:Wait()
+		end
+		skyDragon.model:Destroy()
+	end
+
+	fadeScreenDim(dimFrame, 1.0, 2.0)
+
+	hideOriginalBody(char)
+	local activeRig = buildRealisticGoldenDragonModel(MorphFolder, getDragonScaleMultiplier(), false, root)
+
+	fadeScreenDim(dimFrame, 0.0, 2.0)
+	task.delay(0.4, function()
+		if dimGui and dimGui.Parent then dimGui:Destroy() end
+	end)
+
+	cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+	cam.CameraSubject = hum
+	State.IsTransforming = false
+
+	if State.MorphDragon and activeRig then
+		setDragonFireButtonVisible(true)
+	end
+
+	return activeRig
+end
+
+--------------------------------------------------
+-- โมเดลนกฟีนิกซ์ 🐦‍🔥 ตัวใหญ่สมจริงเท่โหด + ดวงอาทิตย์ยักษ์ตกใส่ + แสงสีส้มสว่างจ้าเต็มจอ 2 วิแล้วค่อยๆ จาง
+--------------------------------------------------
+local function buildPhoenixModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local phoenix = Instance.new("Model")
+	phoenix.Name = "ActiveMorph_" .. player.Name
+	phoenix.Parent = MorphFolder
+
+	local crimsonFlame = Color3.fromRGB(235, 42, 18)
+	local solarGold = Color3.fromRGB(255, 175, 28)
+	local emberCore = Color3.fromRGB(255, 232, 110)
+	local obsidianPlume = Color3.fromRGB(36, 14, 18)
+
+	local function makePPart(name, sizeVec, colorVal, matVal, shapeVal, transVal)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = sizeVec
+		p.Color = colorVal
+		p.Material = matVal or Enum.Material.Neon
+		p.Shape = shapeVal or Enum.PartType.Block
+		p.Transparency = transVal or 0
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = phoenix
+		return p
+	end
+
+	-- ลำตัวหลักขนาดใหญ่สมจริง
+	local torso = makePPart("PhoenixTorso", Vector3.new(3.2, 2.7, 5.2), crimsonFlame, Enum.Material.SmoothPlastic, Enum.PartType.Block, 0)
+	local torsoWeld = Instance.new("Weld")
+	torsoWeld.Part0 = root
+	torsoWeld.Part1 = torso
+	torsoWeld.C0 = CFrame.new(0, 0.8, 0)
+	torsoWeld.Parent = torso
+
+	local breastPlate = makePPart("PhoenixBreast", Vector3.new(2.7, 2.1, 2.6), solarGold, Enum.Material.Metal, Enum.PartType.Block, 0)
+	local bpWeld = Instance.new("Weld")
+	bpWeld.Part0 = torso
+	bpWeld.Part1 = breastPlate
+	bpWeld.C0 = CFrame.new(0, -0.25, -1.8) * CFrame.Angles(math.rad(-18), 0, 0)
+	bpWeld.Parent = breastPlate
+
+	local coreLight = Instance.new("PointLight")
+	coreLight.Color = Color3.fromRGB(255, 145, 30)
+	coreLight.Brightness = 6
+	coreLight.Range = 28
+	coreLight.Parent = torso
+
+	-- คอและหัวนกฟีนิกซ์ + จะงอยงุ้มแหลม + หงอนไฟระย้าเท่โหด
+	local neck = makePPart("PhoenixNeck", Vector3.new(1.8, 2.2, 2.5), crimsonFlame, Enum.Material.SmoothPlastic, Enum.PartType.Block, 0)
+	local neckWeld = Instance.new("Weld")
+	neckWeld.Part0 = torso
+	neckWeld.Part1 = neck
+	neckWeld.C0 = CFrame.new(0, 1.35, -2.8) * CFrame.Angles(math.rad(26), 0, 0)
+	neckWeld.Parent = neck
+
+	local head = makePPart("PhoenixHead", Vector3.new(1.9, 1.85, 2.4), solarGold, Enum.Material.SmoothPlastic, Enum.PartType.Block, 0)
+	local headWeld = Instance.new("Weld")
+	headWeld.Part0 = neck
+	headWeld.Part1 = head
+	headWeld.C0 = CFrame.new(0, 0.85, -1.35) * CFrame.Angles(math.rad(-18), 0, 0)
+	headWeld.Parent = head
+
+	local beak = makePPart("PhoenixBeak", Vector3.new(0.85, 0.85, 1.85), emberCore, Enum.Material.Neon, Enum.PartType.Block, 0)
+	local beakWeld = Instance.new("Weld")
+	beakWeld.Part0 = head
+	beakWeld.Part1 = beak
+	beakWeld.C0 = CFrame.new(0, -0.15, -1.85) * CFrame.Angles(math.rad(14), 0, 0)
+	beakWeld.Parent = beak
+
+	for _, side in ipairs({-1, 1}) do
+		local eye = makePPart("PhoenixEye_" .. side, Vector3.new(0.32, 0.28, 0.42), emberCore, Enum.Material.Neon, Enum.PartType.Ball, 0)
+		local ew = Instance.new("Weld")
+		ew.Part0 = head
+		ew.Part1 = eye
+		ew.C0 = CFrame.new(side * 0.92, 0.28, -0.75)
+		ew.Parent = eye
+	end
+
+	-- หงอนไฟ 3 แฉกด้านบนหัว (ใช้ Motor6D เพื่อทำอนิเมชันพริ้วไหว)
+	local crests = {}
+	for cIdx = 1, 3 do
+		local crest = makePPart(
+			"PhoenixCrest_" .. cIdx,
+			Vector3.new(0.42, 0.42, 3.2 - (cIdx - 1) * 0.55),
+			(cIdx == 1) and emberCore or solarGold,
+			Enum.Material.Neon,
+			Enum.PartType.Block,
+			0
+		)
+		local cm = Instance.new("Motor6D")
+		cm.Part0 = head
+		cm.Part1 = crest
+		local baseCrestC0 = CFrame.new(0, 0.95 + (cIdx - 1) * 0.22, 0.95 + (cIdx - 1) * 0.25) * CFrame.Angles(math.rad(28 + cIdx * 8), 0, 0)
+		cm.C0 = baseCrestC0
+		cm.Parent = crest
+		table.insert(crests, {index = cIdx, motor = cm, baseC0 = baseCrestC0})
+	end
+
+	-- ปีกนกฟีนิกซ์ขนาดใหญ่ 2 ข้าง (ข้อปีกหลัก + ขนปีกไฟเรียงชั้น)
+	local wings = {}
+	for _, side in ipairs({-1, 1}) do
+		local innerWing = makePPart("PhoenixInnerWing_" .. side, Vector3.new(7.8, 0.42, 3.8), crimsonFlame, Enum.Material.SmoothPlastic, Enum.PartType.Block, 0)
+		local iwMotor = Instance.new("Motor6D")
+		iwMotor.Part0 = torso
+		iwMotor.Part1 = innerWing
+		iwMotor.C0 = CFrame.new(side * 1.55, 1.05, -0.4)
+		iwMotor.Parent = innerWing
+
+		local outerWing = makePPart("PhoenixOuterWing_" .. side, Vector3.new(8.6, 0.34, 3.2), solarGold, Enum.Material.Neon, Enum.PartType.Block, 0.06)
+		local owMotor = Instance.new("Motor6D")
+		owMotor.Part0 = innerWing
+		owMotor.Part1 = outerWing
+		owMotor.C0 = CFrame.new(side * 7.1, 0.15, -0.25)
+		owMotor.Parent = outerWing
+
+		local tipPlume = makePPart("PhoenixWingTip_" .. side, Vector3.new(4.2, 0.26, 2.1), emberCore, Enum.Material.Neon, Enum.PartType.Block, 0.1)
+		local tpWeld = Instance.new("Weld")
+		tpWeld.Part0 = outerWing
+		tpWeld.Part1 = tipPlume
+		tpWeld.C0 = CFrame.new(side * 5.2, 0.1, 0.45) * CFrame.Angles(0, side * math.rad(14), 0)
+		tpWeld.Parent = tipPlume
+
+		table.insert(wings, {
+			side = side,
+			innerMotor = iwMotor,
+			outerMotor = owMotor,
+			baseInner = iwMotor.C0,
+			baseOuter = owMotor.C0,
+		})
+	end
+
+	-- กรงเล็บไฟ 2 ข้าง
+	local talons = {}
+	for _, side in ipairs({-1, 1}) do
+		local talon = makePPart("PhoenixTalon_" .. side, Vector3.new(0.85, 2.2, 0.95), obsidianPlume, Enum.Material.Metal, Enum.PartType.Block, 0)
+		local tMotor = Instance.new("Motor6D")
+		tMotor.Part0 = torso
+		tMotor.Part1 = talon
+		tMotor.C0 = CFrame.new(side * 1.35, -1.65, 0.35)
+		tMotor.Parent = talon
+
+		local claw = makePPart("PhoenixClaw_" .. side, Vector3.new(1.1, 0.4, 1.3), emberCore, Enum.Material.Neon, Enum.PartType.Block, 0)
+		local clWeld = Instance.new("Weld")
+		clWeld.Part0 = talon
+		clWeld.Part1 = claw
+		clWeld.C0 = CFrame.new(0, -1.15, -0.35)
+		clWeld.Parent = claw
+
+		table.insert(talons, {
+			motor = tMotor,
+			baseC0 = tMotor.C0,
+		})
+	end
+
+	-- หางนกฟีนิกซ์ยาวพริ้ว 6 เส้นไล่สีทอง-ส้ม-แดงเพลิง
+	local tailFeathers = {}
+	for fIdx = 1, 6 do
+		local spread = (fIdx - 3.5) * 0.52
+		local featherLen = 7.5 - math.abs(fIdx - 3.5) * 0.75
+		local feather = makePPart(
+			"PhoenixTail_" .. fIdx,
+			Vector3.new(0.75, 0.25, featherLen),
+			(fIdx % 2 == 0) and solarGold or crimsonFlame,
+			Enum.Material.Neon,
+			Enum.PartType.Block,
+			0.08
+		)
+		local fMotor = Instance.new("Motor6D")
+		fMotor.Part0 = torso
+		fMotor.Part1 = feather
+		local baseC0 = CFrame.new(spread, 0.35, 2.5 + (featherLen * 0.5)) * CFrame.Angles(math.rad(-14), spread * 0.14, 0)
+		fMotor.C0 = baseC0
+		fMotor.Parent = feather
+
+		table.insert(tailFeathers, {
+			index = fIdx,
+			motor = fMotor,
+			baseC0 = baseC0,
+		})
+	end
+
+	-- เปลวไฟออร่ารอบตัวนกฟีนิกซ์
+	local fireAnchor = Instance.new("Part")
+	fireAnchor.Name = "ActiveSmoke_" .. player.Name
+	fireAnchor.Size = Vector3.new(1, 1, 1)
+	fireAnchor.Transparency = 1
+	fireAnchor.CanCollide = false
+	fireAnchor.Massless = true
+	fireAnchor.Parent = MorphFolder
+
+	local fw = Instance.new("Weld")
+	fw.Part0 = torso
+	fw.Part1 = fireAnchor
+	fw.Parent = fireAnchor
+
+	local bodyFire = Instance.new("Fire")
+	bodyFire.Color = Color3.fromRGB(255, 195, 45)
+	bodyFire.SecondaryColor = Color3.fromRGB(255, 55, 10)
+	bodyFire.Size = 9
+	bodyFire.Heat = 12
+	bodyFire.Parent = fireAnchor
+
+	return {
+		model = phoenix,
+		torso = torso,
+		neck = neck,
+		head = head,
+		wings = wings,
+		talons = talons,
+		tail = tailFeathers,
+		crests = crests,
+	}
+end
+
+local function runPhoenixSunDescentAndMorph(char, hum, root)
+	local cam = getCamera()
+	if not char or not hum or not root or not cam then return nil end
+
+	State.IsTransforming = true
+	State.HoverCFrame = nil
+	hideOriginalBody(char)
+
+	local oldCamType = cam.CameraType
+	local oldCamSubject = cam.CameraSubject
+	cam.CameraType = Enum.CameraType.Scriptable
+
+	local targetPos = root.Position
+	local skyLookTarget = targetPos + Vector3.new(0, 130, -25)
+
+	-- 1. ล็อคหน้าจอให้ค่อยๆ หันขึ้นไปบนฟ้า
+	local lookSteps = 45
+	for i = 1, lookSteps do
+		if not State.MorphPhoenix then break end
+		local alpha = i / lookSteps
+		local smoothAlpha = alpha * alpha * (3 - 2 * alpha)
+		local currentLook = (targetPos + Vector3.new(0, 12, -25)):Lerp(skyLookTarget, smoothAlpha)
+		cam.CFrame = CFrame.lookAt(targetPos + Vector3.new(0, 5, 9), currentLook)
+		RunService.RenderStepped:Wait()
+	end
+
+	if not State.MorphPhoenix then
+		cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+		cam.CameraSubject = hum
+		State.IsTransforming = false
+		return nil
+	end
+
+	-- 2. สร้างดวงอาทิตย์สมจริงอันใหญ่มากๆ ค่อยๆ ตกลงมาตรงตัวละครผู้ใช้
+	local sunStartPos = targetPos + Vector3.new(0, 195, 0)
+	local sunImpactPos = targetPos + Vector3.new(0, 4, 0)
+
+	local giantSun = Instance.new("Part")
+	giantSun.Name = "FFH4X_PhoenixSunFall"
+	giantSun.Anchored = true
+	giantSun.CanCollide = false
+	giantSun.Shape = Enum.PartType.Ball
+	giantSun.Material = Enum.Material.Neon
+	giantSun.Color = Color3.fromRGB(255, 185, 35)
+	giantSun.Transparency = 0.04
+	giantSun.Size = Vector3.new(78, 78, 78)
+	giantSun.CFrame = CFrame.new(sunStartPos)
+	giantSun.Parent = MorphFolder
+
+	local giantCorona = Instance.new("Part")
+	giantCorona.Name = "GiantSunCorona"
+	giantCorona.Anchored = true
+	giantCorona.CanCollide = false
+	giantCorona.Shape = Enum.PartType.Ball
+	giantCorona.Material = Enum.Material.Neon
+	giantCorona.Color = Color3.fromRGB(255, 110, 15)
+	giantCorona.Transparency = 0.45
+	giantCorona.Size = Vector3.new(108, 108, 108)
+	giantCorona.CFrame = CFrame.new(sunStartPos)
+	giantCorona.Parent = MorphFolder
+	Instance.new("WeldConstraint", giantCorona)
+	giantCorona.Anchored = true
+
+	local sunLight = Instance.new("PointLight")
+	sunLight.Color = Color3.fromRGB(255, 195, 85)
+	sunLight.Brightness = 20
+	sunLight.Range = 220
+	sunLight.Parent = giantSun
+
+	playSound(root, "rbxassetid://138186576", 3.6, 0.95)
+
+	local fallSteps = 75
+	for i = 1, fallSteps do
+		if not State.MorphPhoenix then break end
+		local alpha = i / fallSteps
+		-- ค่อยๆ เร่งลงมาหาตัวละครผู้ใช้
+		local accelAlpha = alpha * alpha
+		local curSunPos = sunStartPos:Lerp(sunImpactPos, accelAlpha)
+		giantSun.CFrame = CFrame.new(curSunPos)
+		giantCorona.CFrame = CFrame.new(curSunPos)
+		cam.CFrame = CFrame.lookAt(targetPos + Vector3.new(0, 6, 16), curSunPos)
+		RunService.RenderStepped:Wait()
+	end
+
+	if giantSun and giantSun.Parent then giantSun:Destroy() end
+	if giantCorona and giantCorona.Parent then giantCorona:Destroy() end
+
+	if not State.MorphPhoenix then
+		cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+		cam.CameraSubject = hum
+		State.IsTransforming = false
+		return nil
+	end
+
+	-- 3. พอตกลงมาตรงตัวละครผู้ใช้แล้วทำให้จอสั่นและมีแสงสีส้มสว่างจ้าเต็มจอสัก 2 วิ แล้วค่อยๆ หาย
+	playSound(root, "rbxassetid://142070127", 4.2, 0.78)
+
+	local pGui = player:FindFirstChild("PlayerGui")
+	local flashGui = nil
+	local flashFrame = nil
+	if pGui then
+		flashGui = Instance.new("ScreenGui")
+		flashGui.Name = "FFH4X_PhoenixFlashGui"
+		flashGui.ResetOnSpawn = false
+		flashGui.IgnoreGuiInset = true
+		flashGui.DisplayOrder = 9999
+		flashGui.Parent = pGui
+
+		flashFrame = Instance.new("Frame")
+		flashFrame.Name = "OrangeFlashFrame"
+		flashFrame.Size = UDim2.new(1, 0, 1, 0)
+		flashFrame.BackgroundColor3 = Color3.fromRGB(255, 130, 15)
+		flashFrame.BackgroundTransparency = 0
+		flashFrame.BorderSizePixel = 0
+		flashFrame.Parent = flashGui
+	end
+
+	-- สร้างโมเดลนกฟีนิกซ์เตรียมไว้ให้พร้อมปรากฏตอนแสงค่อยๆ จาง
+	hideOriginalBody(char)
+	local phoenixRig = buildPhoenixModel(char, root)
+
+	-- จอสั่น + แสงสีส้มสว่างจ้าเต็มจอ และค่อยๆ หาย รวมทั้งหมด ~2 วินาที
+	local totalOrangeTime = 2.0
+	local holdBrightTime = 1.1
+	local fadeOutTime = 0.9
+	local elapsedOrange = 0
+	while elapsedOrange < totalOrangeTime do
+		local dtStep = RunService.RenderStepped:Wait()
+		elapsedOrange += dtStep
+		if flashFrame and flashFrame.Parent then
+			if elapsedOrange <= holdBrightTime then
+				flashFrame.BackgroundTransparency = 0.02 + math.abs(math.sin(elapsedOrange * 20)) * 0.06
+			else
+				local fRatio = math.clamp((elapsedOrange - holdBrightTime) / fadeOutTime, 0, 1)
+				flashFrame.BackgroundTransparency = fRatio
+			end
+		end
+		local fadeFactor = math.clamp(1 - (elapsedOrange / totalOrangeTime), 0.1, 1)
+		local mag = 1.45 * fadeFactor
+		local shakeVec = Vector3.new(
+			(math.random() * 2 - 1) * mag,
+			(math.random() * 2 - 1) * mag,
+			(math.random() * 2 - 1) * mag * 0.35
+		)
+		local baseCamCf = CFrame.lookAt(root.Position + Vector3.new(5.5, 5.5, 12.5), root.Position + Vector3.new(0, 1.5, 0))
+		cam.CFrame = baseCamCf * CFrame.new(shakeVec)
+	end
+
+	if flashGui and flashGui.Parent then
+		flashGui:Destroy()
+	end
+
+	cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+	cam.CameraSubject = hum
+	State.IsTransforming = false
+
+	-- เสียงร้องก้องกังวานของนกฟีนิกซ์เมื่อแปลงร่างเสร็จสมบูรณ์
+	playSound(root, "rbxassetid://9118823101", 3.6, 1.38)
+	playSound(root, "rbxassetid://138186576", 2.8, 1.48)
+
+	return phoenixRig
+end
+
+--------------------------------------------------
+-- หน้าต่างเครื่องคิดเลขลอยอยู่นอก GUI (โผล่จากจุดเล็กแล้วขยายใหญ่ + ลากย้ายได้ + รองรับ +, -, x, ÷, √, =)
+--------------------------------------------------
+local CalcWindow = Instance.new("Frame")
+CalcWindow.Name = "FFH4X_CalculatorWindow"
+CalcWindow.Size = UDim2.new(0, 8, 0, 8)
+CalcWindow.Position = UDim2.new(0.5, -4, 0.5, -4)
+CalcWindow.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+CalcWindow.BorderSizePixel = 0
+CalcWindow.ClipsDescendants = true
+CalcWindow.Visible = false
+CalcWindow.Active = true
+CalcWindow.Draggable = true
+CalcWindow.ZIndex = 30
+CalcWindow.Parent = ScreenGui
+Instance.new("UICorner", CalcWindow).CornerRadius = UDim.new(0, 12)
+local CalcStroke = Instance.new("UIStroke", CalcWindow)
+CalcStroke.Color = Color3.fromRGB(255, 130, 30)
+CalcStroke.Thickness = 1.6
+
+local CALC_FINAL_SIZE = UDim2.new(0, 248, 0, 326)
+local CALC_FINAL_POS = UDim2.new(0.5, 95, 0.5, -163)
+
+local CalcTopBar = Instance.new("Frame")
+CalcTopBar.Name = "CalcTopBar"
+CalcTopBar.Size = UDim2.new(1, 0, 0, 34)
+CalcTopBar.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+CalcTopBar.BorderSizePixel = 0
+CalcTopBar.ZIndex = 31
+CalcTopBar.Parent = CalcWindow
+Instance.new("UICorner", CalcTopBar).CornerRadius = UDim.new(0, 12)
+
+local CalcTitle = Instance.new("TextLabel")
+CalcTitle.Size = UDim2.new(1, -44, 1, 0)
+CalcTitle.Position = UDim2.new(0, 10, 0, 0)
+CalcTitle.BackgroundTransparency = 1
+CalcTitle.Text = "🧮 เครื่องคิดเลข"
+CalcTitle.TextColor3 = Color3.fromRGB(255, 155, 45)
+CalcTitle.Font = Enum.Font.GothamBold
+CalcTitle.TextSize = 13
+CalcTitle.TextXAlignment = Enum.TextXAlignment.Left
+CalcTitle.ZIndex = 32
+CalcTitle.Parent = CalcTopBar
+
+local CalcCloseBtn = Instance.new("TextButton")
+CalcCloseBtn.Size = UDim2.new(0, 24, 0, 24)
+CalcCloseBtn.Position = UDim2.new(1, -30, 0, 5)
+CalcCloseBtn.BackgroundColor3 = Color3.fromRGB(50, 22, 26)
+CalcCloseBtn.TextColor3 = Color3.fromRGB(255, 95, 95)
+CalcCloseBtn.Font = Enum.Font.GothamBold
+CalcCloseBtn.TextSize = 12
+CalcCloseBtn.Text = "X"
+CalcCloseBtn.ZIndex = 32
+CalcCloseBtn.Parent = CalcTopBar
+Instance.new("UICorner", CalcCloseBtn).CornerRadius = UDim.new(0, 6)
+
+local CalcDisplayBox = Instance.new("Frame")
+CalcDisplayBox.Size = UDim2.new(1, -16, 0, 58)
+CalcDisplayBox.Position = UDim2.new(0, 8, 0, 42)
+CalcDisplayBox.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+CalcDisplayBox.BorderSizePixel = 0
+CalcDisplayBox.ZIndex = 31
+CalcDisplayBox.Parent = CalcWindow
+Instance.new("UICorner", CalcDisplayBox).CornerRadius = UDim.new(0, 8)
+local CalcDispStroke = Instance.new("UIStroke", CalcDisplayBox)
+CalcDispStroke.Color = Color3.fromRGB(48, 48, 62)
+CalcDispStroke.Thickness = 1
+
+local CalcExprLabel = Instance.new("TextLabel")
+CalcExprLabel.Size = UDim2.new(1, -12, 0, 18)
+CalcExprLabel.Position = UDim2.new(0, 6, 0, 3)
+CalcExprLabel.BackgroundTransparency = 1
+CalcExprLabel.Text = ""
+CalcExprLabel.TextColor3 = Color3.fromRGB(155, 160, 175)
+CalcExprLabel.Font = Enum.Font.Gotham
+CalcExprLabel.TextSize = 11
+CalcExprLabel.TextXAlignment = Enum.TextXAlignment.Right
+CalcExprLabel.TextTruncate = Enum.TextTruncate.AtEnd
+CalcExprLabel.ZIndex = 32
+CalcExprLabel.Parent = CalcDisplayBox
+
+local CalcScreenLabel = Instance.new("TextLabel")
+CalcScreenLabel.Size = UDim2.new(1, -12, 0, 34)
+CalcScreenLabel.Position = UDim2.new(0, 6, 0, 20)
+CalcScreenLabel.BackgroundTransparency = 1
+CalcScreenLabel.Text = "0"
+CalcScreenLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+CalcScreenLabel.Font = Enum.Font.GothamBlack
+CalcScreenLabel.TextSize = 22
+CalcScreenLabel.TextXAlignment = Enum.TextXAlignment.Right
+CalcScreenLabel.TextTruncate = Enum.TextTruncate.AtEnd
+CalcScreenLabel.ZIndex = 32
+CalcScreenLabel.Parent = CalcDisplayBox
+
+-- ตรรกะการคำนวณเครื่องคิดเลข (+, -, x, ÷, √, =)
+local calcCurrentInput = "0"
+local calcStoredValue = nil
+local calcPendingOp = nil
+local calcJustEvaluated = false
+
+local function formatCalcNumber(num)
+	if type(num) ~= "number" or num ~= num or num == math.huge or num == -math.huge then
+		return "Error"
+	end
+	if math.abs(num) < 1e-12 then
+		num = 0
+	end
+	local rounded = math.floor(num * 1e8 + 0.5) / 1e8
+	if math.abs(rounded - math.floor(rounded)) < 1e-9 then
+		return tostring(math.floor(rounded))
+	end
+	local s = string.format("%.8f", rounded)
+	s = string.gsub(s, "0+$", "")
+	s = string.gsub(s, "%.$", "")
+	return s
+end
+
+local function refreshCalcDisplay()
+	CalcScreenLabel.Text = calcCurrentInput
+	if calcStoredValue ~= nil and calcPendingOp then
+		CalcExprLabel.Text = formatCalcNumber(calcStoredValue) .. " " .. calcPendingOp
+	else
+		CalcExprLabel.Text = ""
+	end
+end
+
+local function applyBinaryOp(a, b, op)
+	if op == "+" then
+		return a + b
+	elseif op == "-" then
+		return a - b
+	elseif op == "x" then
+		return a * b
+	elseif op == "÷" then
+		if math.abs(b) < 1e-15 then
+			return 0 / 0
+		end
+		return a / b
+	end
+	return b
+end
+
+local function pressDigitOrDot(token)
+	if calcCurrentInput == "Error" then
+		calcCurrentInput = "0"
+		calcStoredValue = nil
+		calcPendingOp = nil
+		calcJustEvaluated = false
+	end
+	if calcJustEvaluated then
+		calcCurrentInput = (token == ".") and "0." or token
+		calcJustEvaluated = false
+		refreshCalcDisplay()
+		return
+	end
+	if token == "." then
+		if not string.find(calcCurrentInput, ".", 1, true) then
+			calcCurrentInput = calcCurrentInput .. "."
+		end
+	else
+		if calcCurrentInput == "0" then
+			calcCurrentInput = token
+		else
+			if #calcCurrentInput < 14 then
+				calcCurrentInput = calcCurrentInput .. token
+			end
+		end
+	end
+	refreshCalcDisplay()
+end
+
+local function pressOperator(opSymbol)
+	if calcCurrentInput == "Error" then return end
+	local curNum = tonumber(calcCurrentInput) or 0
+	if calcStoredValue == nil then
+		calcStoredValue = curNum
+	elseif calcPendingOp and not calcJustEvaluated then
+		local res = applyBinaryOp(calcStoredValue, curNum, calcPendingOp)
+		if res ~= res or res == math.huge or res == -math.huge then
+			calcCurrentInput = "Error"
+			calcStoredValue = nil
+			calcPendingOp = nil
+			calcJustEvaluated = true
+			refreshCalcDisplay()
+			return
+		end
+		calcStoredValue = res
+		calcCurrentInput = formatCalcNumber(res)
+	end
+	calcPendingOp = opSymbol
+	calcJustEvaluated = true
+	refreshCalcDisplay()
+end
+
+local function pressSquareRoot()
+	if calcCurrentInput == "Error" then
+		calcCurrentInput = "0"
+		refreshCalcDisplay()
+		return
+	end
+	local val = tonumber(calcCurrentInput) or 0
+	if val < 0 then
+		CalcExprLabel.Text = "√(" .. formatCalcNumber(val) .. ")"
+		calcCurrentInput = "Error"
+		calcStoredValue = nil
+		calcPendingOp = nil
+		calcJustEvaluated = true
+		refreshCalcDisplay()
+		return
+	end
+	local rootVal = math.sqrt(val)
+	CalcExprLabel.Text = "√(" .. formatCalcNumber(val) .. ")"
+	calcCurrentInput = formatCalcNumber(rootVal)
+	calcJustEvaluated = true
+	CalcScreenLabel.Text = calcCurrentInput
+end
+
+local function pressEquals()
+	if calcCurrentInput == "Error" then return end
+	local curNum = tonumber(calcCurrentInput) or 0
+	if calcStoredValue ~= nil and calcPendingOp then
+		local leftStr = formatCalcNumber(calcStoredValue)
+		local rightStr = formatCalcNumber(curNum)
+		local result = applyBinaryOp(calcStoredValue, curNum, calcPendingOp)
+		CalcExprLabel.Text = leftStr .. " " .. calcPendingOp .. " " .. rightStr .. " ="
+		calcStoredValue = nil
+		calcPendingOp = nil
+		calcJustEvaluated = true
+		if result ~= result or result == math.huge or result == -math.huge then
+			calcCurrentInput = "Error"
+		else
+			calcCurrentInput = formatCalcNumber(result)
+		end
+		CalcScreenLabel.Text = calcCurrentInput
+	else
+		CalcExprLabel.Text = formatCalcNumber(curNum) .. " ="
+		calcCurrentInput = formatCalcNumber(curNum)
+		calcJustEvaluated = true
+		CalcScreenLabel.Text = calcCurrentInput
+	end
+end
+
+local function clearCalculator()
+	calcCurrentInput = "0"
+	calcStoredValue = nil
+	calcPendingOp = nil
+	calcJustEvaluated = false
+	refreshCalcDisplay()
+end
+
+local function backspaceCalculator()
+	if calcCurrentInput == "Error" or calcJustEvaluated then
+		clearCalculator()
+		return
+	end
+	if #calcCurrentInput > 1 then
+		calcCurrentInput = string.sub(calcCurrentInput, 1, #calcCurrentInput - 1)
+		if calcCurrentInput == "-" or calcCurrentInput == "" then
+			calcCurrentInput = "0"
+		end
+	else
+		calcCurrentInput = "0"
+	end
+	refreshCalcDisplay()
+end
+
+-- ปุ่มกดเครื่องคิดเลข: มี +  -  x  ÷  √  = และตัวเลข 0-9, จุด, ล้าง, ลบถอยหลัง
+local CalcGrid = Instance.new("Frame")
+CalcGrid.Size = UDim2.new(1, -16, 0, 212)
+CalcGrid.Position = UDim2.new(0, 8, 0, 106)
+CalcGrid.BackgroundTransparency = 1
+CalcGrid.ZIndex = 31
+CalcGrid.Parent = CalcWindow
+
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.new(0.225, 0, 0.175, 0)
+gridLayout.CellPadding = UDim2.new(0.033, 0, 0.031, 0)
+gridLayout.FillDirection = Enum.FillDirection.Horizontal
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+gridLayout.Parent = CalcGrid
+
+local calcButtons = {
+	{label = "C",  kind = "clear", bg = Color3.fromRGB(65, 28, 32),  fg = Color3.fromRGB(255, 120, 120)},
+	{label = "⌫",  kind = "back",  bg = Color3.fromRGB(45, 42, 56),  fg = Color3.fromRGB(235, 235, 245)},
+	{label = "√",  kind = "sqrt",  bg = Color3.fromRGB(42, 54, 76),  fg = Color3.fromRGB(130, 215, 255)},
+	{label = "÷",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "7",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "8",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "9",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "x",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "4",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "5",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "6",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "-",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "1",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "2",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "3",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "+",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "±",  kind = "sign",  bg = Color3.fromRGB(36, 36, 48),  fg = Color3.fromRGB(210, 215, 230)},
+	{label = "0",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = ".",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "=",  kind = "eq",    bg = Color3.fromRGB(255, 115, 20), fg = Color3.fromRGB(15, 15, 15)},
+}
+
+for idx, bSpec in ipairs(calcButtons) do
+	local cBtn = Instance.new("TextButton")
+	cBtn.Name = "CalcKey_" .. tostring(idx)
+	cBtn.LayoutOrder = idx
+	cBtn.BackgroundColor3 = bSpec.bg
+	cBtn.TextColor3 = bSpec.fg
+	cBtn.Font = Enum.Font.GothamBold
+	cBtn.TextSize = (bSpec.kind == "eq" or bSpec.kind == "op" or bSpec.kind == "sqrt") and 16 or 14
+	cBtn.Text = bSpec.label
+	cBtn.ZIndex = 32
+	cBtn.Parent = CalcGrid
+	Instance.new("UICorner", cBtn).CornerRadius = UDim.new(0, 7)
+
+	cBtn.MouseButton1Click:Connect(function()
+		if bSpec.kind == "num" then
+			pressDigitOrDot(bSpec.label)
+		elseif bSpec.kind == "op" then
+			pressOperator(bSpec.label)
+		elseif bSpec.kind == "sqrt" then
+			pressSquareRoot()
+		elseif bSpec.kind == "eq" then
+			pressEquals()
+		elseif bSpec.kind == "clear" then
+			clearCalculator()
+		elseif bSpec.kind == "back" then
+			backspaceCalculator()
+		elseif bSpec.kind == "sign" then
+			if calcCurrentInput ~= "0" and calcCurrentInput ~= "Error" then
+				if string.sub(calcCurrentInput, 1, 1) == "-" then
+					calcCurrentInput = string.sub(calcCurrentInput, 2)
+				else
+					calcCurrentInput = "-" .. calcCurrentInput
+				end
+				refreshCalcDisplay()
+			end
+		end
+	end)
+end
+
+local calcAnimToken = 0
+local setCalculatorToggleState = nil
+
+local function setCalculatorVisible(vis)
+	calcAnimToken += 1
+	local myToken = calcAnimToken
+	State.CalculatorOpen = vis and true or false
+	if setCalculatorToggleState then
+		setCalculatorToggleState(State.CalculatorOpen)
+	end
+
+	if vis then
+		-- โผล่มาจากจุดเล็กก่อนแล้วค่อยขยายใหญ่ขึ้นอย่างนุ่มนวล
+		local startDotSize = UDim2.new(0, 8, 0, 8)
+		local startDotPos = UDim2.new(
+			CALC_FINAL_POS.X.Scale,
+			CALC_FINAL_POS.X.Offset + (CALC_FINAL_SIZE.X.Offset * 0.5) - 4,
+			CALC_FINAL_POS.Y.Scale,
+			CALC_FINAL_POS.Y.Offset + (CALC_FINAL_SIZE.Y.Offset * 0.5) - 4
+		)
+		CalcWindow.Size = startDotSize
+		CalcWindow.Position = startDotPos
+		CalcWindow.Visible = true
+		playWhooshEffect(false)
+
+		local openTw = TweenService:Create(
+			CalcWindow,
+			TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{
+				Size = CALC_FINAL_SIZE,
+				Position = CALC_FINAL_POS,
+			}
+		)
+		openTw:Play()
+		openTw.Completed:Connect(function()
+			if calcAnimToken == myToken and State.CalculatorOpen then
+				CalcWindow.Size = CALC_FINAL_SIZE
+				CalcWindow.Position = CALC_FINAL_POS
+			end
+		end)
+	else
+		local curPos = CalcWindow.Position
+		local curSz = CalcWindow.Size
+		local shrinkPos = UDim2.new(
+			curPos.X.Scale,
+			curPos.X.Offset + (curSz.X.Offset * 0.5) - 4,
+			curPos.Y.Scale,
+			curPos.Y.Offset + (curSz.Y.Offset * 0.5) - 4
+		)
+		playWhooshEffect(true)
+		local closeTw = TweenService:Create(
+			CalcWindow,
+			TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{
+				Size = UDim2.new(0, 8, 0, 8),
+				Position = shrinkPos,
+			}
+		)
+		closeTw:Play()
+		closeTw.Completed:Connect(function()
+			if calcAnimToken == myToken and not State.CalculatorOpen then
+				CalcWindow.Visible = false
+			end
+		end)
+	end
+end
+
+CalcCloseBtn.MouseButton1Click:Connect(function()
+	setCalculatorVisible(false)
+end)
+
+
+--------------------------------------------------
+-- ปุ่มฟังก์ชัน: สคริปรวม & แปลงร่าง
+--------------------------------------------------
+local tigerRig = nil
+local birdRig = nil
+local snakeRig = nil
+local dragonRig = nil
+local phoenixRig = nil
+local dragonTurnSmooth = 0
+local dragonViewYawSmooth = 0
+
+makeToggle(PageGeneral, "บิน (ตามทิศหน้าจอ)", Color3.fromRGB(255, 115, 20), function(on)
+	State.Fly = on
+	resetHoverAnchor()
+end)
+
+makeNumberRow(PageGeneral, "วิ่งไว (1-800)", State.SpeedValue, 1, 800,
+	function(on)
+		State.SpeedEnabled = on
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum.WalkSpeed = on and State.SpeedValue or 16
+		end
+	end,
+	function(val)
+		State.SpeedValue = val
+		local hum = getHumanoid(getChar())
+		if hum and State.SpeedEnabled then
+			hum.WalkSpeed = val
+		end
+	end
+)
+
+makeNumberRow(PageGeneral, "กระโดดสูง (1-800)", State.JumpValue, 1, 800,
+	function(on)
+		State.JumpEnabled = on
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum.UseJumpPower = true
+			hum.JumpPower = on and State.JumpValue or 50
+		end
+	end,
+	function(val)
+		State.JumpValue = val
+		local hum = getHumanoid(getChar())
+		if hum and State.JumpEnabled then
+			hum.UseJumpPower = true
+			hum.JumpPower = val
+		end
+	end
+)
+
+makeToggle(PageGeneral, "กระโดดไม่จำกัด", Color3.fromRGB(255, 115, 20), function(on)
+	State.InfJump = on
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if State.InfJump then
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end
+end)
+
+makeToggle(PageGeneral, "ทะลุกำแพง", Color3.fromRGB(255, 115, 20), function(on)
+	State.Noclip = on
+	if not on then
+		local char = getChar()
+		if char then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = true
+				end
+			end
+		end
+	end
+end)
+
+
+local calcToggleBtn = Instance.new("TextButton")
+calcToggleBtn.Size = UDim2.new(1, -6, 0, 38)
+calcToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+calcToggleBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
+calcToggleBtn.Font = Enum.Font.GothamBold
+calcToggleBtn.TextSize = 13
+calcToggleBtn.Text = "เครื่องคิดเลข : OFF"
+calcToggleBtn.Parent = PageGeneral
+Instance.new("UICorner", calcToggleBtn).CornerRadius = UDim.new(0, 8)
+local calcBtnStroke = Instance.new("UIStroke", calcToggleBtn)
+calcBtnStroke.Color = Color3.fromRGB(55, 55, 70)
+calcBtnStroke.Thickness = 1
+
+setCalculatorToggleState = function(isOn)
+	calcToggleBtn.Text = "เครื่องคิดเลข" .. (isOn and " : ON" or " : OFF")
+	calcToggleBtn.BackgroundColor3 = isOn and Color3.fromRGB(255, 145, 35) or Color3.fromRGB(26, 26, 34)
+	calcToggleBtn.TextColor3 = isOn and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+end
+
+calcToggleBtn.MouseButton1Click:Connect(function()
+	setCalculatorVisible(not State.CalculatorOpen)
+end)
+
+makeToggle(PageGeneral, "ซูมได้ไม่จำกัด", Color3.fromRGB(255, 115, 20), function(on)
+	State.UnlimitedZoom = on
+	if on then
+		pcall(function()
+			player.CameraMaxZoomDistance = 100000
+			player.CameraMinZoomDistance = 0.5
+			local cam = getCamera()
+			if cam then
+				cam.CameraMaxZoomDistance = 100000
+				cam.CameraMinZoomDistance = 0.5
+			end
+		end)
+	else
+		pcall(function()
+			player.CameraMaxZoomDistance = 400
+			player.CameraMinZoomDistance = 0.5
+			local cam = getCamera()
+			if cam then
+				cam.CameraMaxZoomDistance = 400
+				cam.CameraMinZoomDistance = 0.5
+			end
+		end)
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นเสือ", Color3.fromRGB(255, 105, 15), function(on)
+	State.MorphTiger = on
+	if on then
+		State.MorphBird = false
+		State.MorphSnake = false
+		State.MorphDragon = false
+		setDragonFireButtonVisible(false)
+		birdRig = nil
+		snakeRig = nil
+		task.spawn(function()
+			runDescentSequence(
+				Color3.fromRGB(255, 110, 15),
+				Color3.fromRGB(255, 115, 20),
+				4,
+				Color3.fromRGB(255, 95, 10)
+			)
+			if State.MorphTiger then
+				local char = getChar()
+				local root = getRoot(char)
+				if char and root then
+					tigerRig = buildTigerModel(char, root)
+				end
+			end
+		end)
+	else
+		tigerRig = nil
+		clearMorphModel()
+		restoreLighting()
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นนก", Color3.fromRGB(45, 215, 95), function(on)
+	State.MorphBird = on
+	resetHoverAnchor()
+	if on then
+		State.MorphTiger = false
+		State.MorphSnake = false
+		State.MorphDragon = false
+		setDragonFireButtonVisible(false)
+		tigerRig = nil
+		snakeRig = nil
+		task.spawn(function()
+			runDescentSequence(
+				Color3.fromRGB(45, 235, 95),
+				Color3.fromRGB(45, 220, 95),
+				4,
+				Color3.fromRGB(50, 240, 100)
+			)
+			if State.MorphBird then
+				local char = getChar()
+				local root = getRoot(char)
+				if char and root then
+					birdRig = buildBirdModel(char, root)
+				end
+			end
+		end)
+	else
+		birdRig = nil
+		clearMorphModel()
+		restoreLighting()
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นงู", Color3.fromRGB(55, 225, 115), function(on)
+	State.MorphSnake = on
+	resetHoverAnchor()
+	if on then
+		State.MorphTiger = false
+		State.MorphBird = false
+		State.MorphDragon = false
+		setDragonFireButtonVisible(false)
+		tigerRig = nil
+		birdRig = nil
+		dragonRig = nil
+
+		task.spawn(function()
+			local char = getChar()
+			local hum = getHumanoid(char)
+			local root = getRoot(char)
+			if not char or not hum or not root then return end
+
+			snakeRig = runSnakeDescentAndEmerge(char, hum, root)
+		end)
+	else
+		snakeRig = nil
+		clearMorphModel()
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นมังกร (ทอง)", Color3.fromRGB(255, 200, 45), function(on)
+	State.MorphDragon = on
+	resetHoverAnchor()
+	if on then
+		State.MorphTiger = false
+		State.MorphBird = false
+		State.MorphSnake = false
+		setDragonFireButtonVisible(false)
+		tigerRig = nil
+		birdRig = nil
+		snakeRig = nil
+		dragonTurnSmooth = 0
+		dragonViewYawSmooth = 0
+
+		task.spawn(function()
+			local char = getChar()
+			local hum = getHumanoid(char)
+			local root = getRoot(char)
+			if not char or not hum or not root then return end
+
+			dragonRig = runGoldenDragonCosmicIntroAndMorph(char, hum, root)
+		end)
+	else
+		dragonRig = nil
+		setDragonFireButtonVisible(false)
+		clearMorphModel()
+		restoreLighting()
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นนกฟีนิกซ์ 🐦‍🔥", Color3.fromRGB(255, 115, 25), function(on)
+	State.MorphPhoenix = on
+	resetHoverAnchor()
+	if on then
+		State.MorphTiger = false
+		State.MorphBird = false
+		State.MorphSnake = false
+		State.MorphDragon = false
+		setDragonFireButtonVisible(false)
+		tigerRig = nil
+		birdRig = nil
+		snakeRig = nil
+		dragonRig = nil
+
+		task.spawn(function()
+			local char = getChar()
+			local hum = getHumanoid(char)
+			local root = getRoot(char)
+			if not char or not hum or not root then return end
+
+			phoenixRig = runPhoenixSunDescentAndMorph(char, hum, root)
+		end)
+	else
+		phoenixRig = nil
+		clearMorphModel()
+		restoreLighting()
+	end
+end)
+
+-- แถวปรับขนาดมังกรทอง (1-1000) โดยปรับได้ทั้งก่อนและระหว่างแปลงร่างเป็นมังกร
+local dragonSizeRow = Instance.new("Frame")
+dragonSizeRow.Size = UDim2.new(1, -6, 0, 40)
+dragonSizeRow.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+dragonSizeRow.Parent = PageMorph
+Instance.new("UICorner", dragonSizeRow).CornerRadius = UDim.new(0, 8)
+
+local dragonSizeLbl = Instance.new("TextLabel")
+dragonSizeLbl.Size = UDim2.new(0.56, 0, 1, 0)
+dragonSizeLbl.BackgroundTransparency = 1
+dragonSizeLbl.TextColor3 = Color3.fromRGB(255, 215, 80)
+dragonSizeLbl.Font = Enum.Font.GothamBold
+dragonSizeLbl.TextSize = 12
+dragonSizeLbl.Text = "ขนาดมังกรทอง (1-1000)"
+dragonSizeLbl.Parent = dragonSizeRow
+
+local dragonSizeBox = Instance.new("TextBox")
+dragonSizeBox.Size = UDim2.new(0.40, 0, 0.78, 0)
+dragonSizeBox.Position = UDim2.new(0.58, 0, 0.11, 0)
+dragonSizeBox.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+dragonSizeBox.TextColor3 = Color3.fromRGB(255, 215, 80)
+dragonSizeBox.Font = Enum.Font.GothamBold
+dragonSizeBox.TextSize = 12
+dragonSizeBox.Text = tostring(State.DragonScale)
+dragonSizeBox.ClearTextOnFocus = false
+dragonSizeBox.Parent = dragonSizeRow
+Instance.new("UICorner", dragonSizeBox).CornerRadius = UDim.new(0, 6)
+
+dragonSizeBox.FocusLost:Connect(function()
+	local num = tonumber(dragonSizeBox.Text) or 120
+	num = math.clamp(math.floor(num), 1, 1000)
+	State.DragonScale = num
+	dragonSizeBox.Text = tostring(num)
+	if State.MorphDragon and not State.IsTransforming then
+		local char = getChar()
+		local root = getRoot(char)
+		if char and root then
+			dragonRig = buildRealisticGoldenDragonModel(MorphFolder, getDragonScaleMultiplier(), false, root)
+		end
+	end
+end)
+
+-- แถวปรับระยะพ่นไฟมังกร (1-1000 หน่วย)
+local dragonFireRangeRow = Instance.new("Frame")
+dragonFireRangeRow.Size = UDim2.new(1, -6, 0, 40)
+dragonFireRangeRow.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+dragonFireRangeRow.Parent = PageMorph
+Instance.new("UICorner", dragonFireRangeRow).CornerRadius = UDim.new(0, 8)
+
+local dragonFireRangeLbl = Instance.new("TextLabel")
+dragonFireRangeLbl.Size = UDim2.new(0.56, 0, 1, 0)
+dragonFireRangeLbl.BackgroundTransparency = 1
+dragonFireRangeLbl.TextColor3 = Color3.fromRGB(255, 130, 45)
+dragonFireRangeLbl.Font = Enum.Font.GothamBold
+dragonFireRangeLbl.TextSize = 12
+dragonFireRangeLbl.Text = "ระยะพ่นไฟมังกร (1-1000)"
+dragonFireRangeLbl.Parent = dragonFireRangeRow
+
+local dragonFireRangeBox = Instance.new("TextBox")
+dragonFireRangeBox.Size = UDim2.new(0.40, 0, 0.78, 0)
+dragonFireRangeBox.Position = UDim2.new(0.58, 0, 0.11, 0)
+dragonFireRangeBox.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+dragonFireRangeBox.TextColor3 = Color3.fromRGB(255, 130, 45)
+dragonFireRangeBox.Font = Enum.Font.GothamBold
+dragonFireRangeBox.TextSize = 12
+dragonFireRangeBox.Text = tostring(State.DragonFireRange)
+dragonFireRangeBox.ClearTextOnFocus = false
+dragonFireRangeBox.Parent = dragonFireRangeRow
+Instance.new("UICorner", dragonFireRangeBox).CornerRadius = UDim.new(0, 6)
+
+dragonFireRangeBox.FocusLost:Connect(function()
+	local num = tonumber(dragonFireRangeBox.Text) or 180
+	num = math.clamp(math.floor(num), 1, 1000)
+	State.DragonFireRange = num
+	dragonFireRangeBox.Text = tostring(num)
+end)
+
+--------------------------------------------------
+-- ระบบพ่นไฟจากปากมังกรตามทิศหน้าจอ + รีเซ็ตผู้เล่นอื่นทันทีเมื่อโดนไฟ
+--------------------------------------------------
+local fireResetCooldowns = {}
+local lastFireSoundTime = 0
+
+local function clearDragonFireVisuals()
+	local stream = MorphFolder:FindFirstChild("FFH4X_DragonBreathStream")
+	if stream then
+		stream:Destroy()
+	end
+end
+
+local function resetHitPlayerCharacter(targetPlr, fireDir)
+	if not targetPlr or targetPlr == player then return end
+	local now = os.clock()
+	if fireResetCooldowns[targetPlr] and (now - fireResetCooldowns[targetPlr]) < 0.22 then
+		return
+	end
+	fireResetCooldowns[targetPlr] = now
+
+	local tChar = targetPlr.Character
+	local tHum = getHumanoid(tChar)
+	local tRoot = getRoot(tChar)
+	if not tChar or not tHum or not tRoot then
+		return
+	end
+
+	-- เอฟเฟกต์ไฟระเบิดบนตัวผู้เล่นที่โดนพ่นไฟ
+	pcall(function()
+		local burnFx = Instance.new("Part")
+		burnFx.Name = "FFH4X_TargetBurnBurst"
+		burnFx.Anchored = true
+		burnFx.CanCollide = false
+		burnFx.Shape = Enum.PartType.Ball
+		burnFx.Material = Enum.Material.Neon
+		burnFx.Color = Color3.fromRGB(255, 95, 15)
+		burnFx.Transparency = 0.1
+		burnFx.Size = Vector3.new(8, 8, 8)
+		burnFx.CFrame = tRoot.CFrame
+		burnFx.Parent = MorphFolder
+
+		TweenService:Create(burnFx, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(18, 18, 18),
+			Transparency = 1,
+		}):Play()
+		task.delay(0.36, function()
+			if burnFx and burnFx.Parent then burnFx:Destroy() end
+		end)
+	end)
+
+	-- 1) รีเซ็ตสถานะตัวละครเป้าหมายโดยตรง (กรณีแมพอนุญาตฝั่งไคลเอนต์)
+	pcall(function()
+		tHum.Health = 0
+		tHum:ChangeState(Enum.HumanoidStateType.Dead)
+		tChar:BreakJoints()
+		for _, part in ipairs(tChar:GetDescendants()) do
+			if part:IsA("Motor6D") or part:IsA("Weld") or part:IsA("BallSocketConstraint") then
+				part:Destroy()
+			end
+		end
+		tRoot.AssemblyLinearVelocity = Vector3.new(0, -32000, 0)
+		tRoot.AssemblyAngularVelocity = Vector3.new(32000, 32000, 32000)
+	end)
+
+	-- 2) ส่งแรงกระแทกฟิสิกส์ระยะสั้นด้วย BodyVelocity/BodyAngularVelocity แล้วคืนตำแหน่งตัวเราและมังกรทันที
+	task.spawn(function()
+		local myChar = getChar()
+		local myRoot = getRoot(myChar)
+		if not myChar or not myRoot or not tRoot or not tRoot.Parent then return end
+
+		local anchorCf = myRoot.CFrame
+		local pushVec = (fireDir and fireDir.Magnitude > 0.01) and fireDir.Unit or Vector3.new(0, 0, -1)
+		local sideVec = Vector3.new(-pushVec.Z, 0, pushVec.X)
+		if sideVec.Magnitude < 0.01 then
+			sideVec = Vector3.new(1, 0, 0)
+		else
+			sideVec = sideVec.Unit
+		end
+
+		local prevCanCollide = {}
+		local prevCanTouch = {}
+		for _, p in ipairs(myChar:GetDescendants()) do
+			if p:IsA("BasePart") then
+				prevCanCollide[p] = p.CanCollide
+				prevCanTouch[p] = p.CanTouch
+				p.CanCollide = (p.Name == "HumanoidRootPart" or p.Name == "Torso" or p.Name == "UpperTorso")
+				p.CanTouch = true
+				p.Massless = false
+			end
+		end
+
+		for _, tp in ipairs(tChar:GetDescendants()) do
+			if tp:IsA("BasePart") then
+				tp.CanCollide = true
+			end
+		end
+
+		local bv = Instance.new("BodyVelocity")
+		bv.MaxForce = Vector3.new(1e8, 1e8, 1e8)
+		bv.Velocity = Vector3.new(pushVec.X * 48000, -28000, pushVec.Z * 48000)
+		bv.Parent = myRoot
+
+		local bav = Instance.new("BodyAngularVelocity")
+		bav.MaxTorque = Vector3.new(1e8, 1e8, 1e8)
+		bav.AngularVelocity = Vector3.new(38000, 38000, 38000)
+		bav.Parent = myRoot
+
+		local impulseDirs = {
+			Vector3.new(pushVec.X * 48000, -28000, pushVec.Z * 48000),
+			Vector3.new(sideVec.X * 48000, 16000, sideVec.Z * 48000),
+			Vector3.new(-sideVec.X * 48000, -28000, -sideVec.Z * 48000),
+			Vector3.new(pushVec.X * 48000, 18000, pushVec.Z * 48000),
+			Vector3.new(-pushVec.X * 48000, -28000, -pushVec.Z * 48000),
+			Vector3.new(0, -36000, 0),
+		}
+
+		for idx, velVec in ipairs(impulseDirs) do
+			if not tRoot or not tRoot.Parent or not myRoot or not myRoot.Parent then break end
+			local sweepOff = sideVec * (((idx % 3) - 1) * 1.15)
+			myRoot.CFrame = CFrame.lookAt(tRoot.Position + sweepOff - pushVec * 0.85, tRoot.Position + pushVec * 4)
+			bv.Velocity = velVec
+			bav.AngularVelocity = Vector3.new(38000, 38000, 38000)
+			myRoot.AssemblyLinearVelocity = velVec
+			myRoot.AssemblyAngularVelocity = Vector3.new(38000, 38000, 38000)
+			RunService.Heartbeat:Wait()
+		end
+
+		if bv and bv.Parent then bv:Destroy() end
+		if bav and bav.Parent then bav:Destroy() end
+
+		if myRoot and myRoot.Parent then
+			myRoot.AssemblyLinearVelocity = Vector3.zero
+			myRoot.AssemblyAngularVelocity = Vector3.zero
+			myRoot.CFrame = anchorCf
+		end
+
+		for p, oldCol in pairs(prevCanCollide) do
+			if p and p.Parent then
+				p.CanCollide = oldCol
+			end
+		end
+		for p, oldTouch in pairs(prevCanTouch) do
+			if p and p.Parent then
+				p.CanTouch = oldTouch
+			end
+		end
+		State.HoverCFrame = anchorCf
+	end)
+end
+
+local function updateDragonFireBreath(char, root, rig)
+	local cam = getCamera()
+	if not cam or not root or not rig or not rig.head or not rig.head.Parent then
+		clearDragonFireVisuals()
+		return
+	end
+
+	local sMult = rig.scale or 1
+	local rangeDist = math.clamp(tonumber(State.DragonFireRange) or 180, 1, 1000)
+	local lookDir = cam.CFrame.LookVector
+	if lookDir.Magnitude < 0.01 then
+		lookDir = root.CFrame.LookVector
+	else
+		lookDir = lookDir.Unit
+	end
+
+	-- จุดกำเนิดไฟออกจากปลายปากมังกรโดยตรง
+	local safeRange = math.max(rangeDist, 2)
+	local mouthOrigin = rig.head.Position + (rig.head.CFrame.LookVector * (3.6 * sMult)) - Vector3.new(0, 0.25 * sMult, 0)
+	local endPos = mouthOrigin + (lookDir * safeRange)
+	local midPos = mouthOrigin:Lerp(endPos, 0.5)
+	local beamRadius = math.clamp(2.4 * sMult, 1.4, 16)
+
+	local streamFolder = MorphFolder:FindFirstChild("FFH4X_DragonBreathStream")
+	if not streamFolder then
+		streamFolder = Instance.new("Folder")
+		streamFolder.Name = "FFH4X_DragonBreathStream"
+		streamFolder.Parent = MorphFolder
+	end
+
+	-- แกนเปลวไฟสีเหลืองสว่างจ้าตรงกลาง
+	local coreBeam = streamFolder:FindFirstChild("FireCoreBeam")
+	if not coreBeam then
+		coreBeam = Instance.new("Part")
+		coreBeam.Name = "FireCoreBeam"
+		coreBeam.Anchored = true
+		coreBeam.CanCollide = false
+		coreBeam.Shape = Enum.PartType.Cylinder
+		coreBeam.Material = Enum.Material.Neon
+		coreBeam.Color = Color3.fromRGB(255, 235, 95)
+		coreBeam.Transparency = 0.12
+		coreBeam.Parent = streamFolder
+	end
+	coreBeam.Size = Vector3.new(safeRange, beamRadius * 1.15, beamRadius * 1.15)
+	coreBeam.CFrame = CFrame.lookAt(midPos, endPos) * CFrame.Angles(0, math.rad(90), 0)
+
+	-- เปลวไฟชั้นนอกสีส้มแดงพวยพุ่ง
+	local outerBeam = streamFolder:FindFirstChild("FireOuterBeam")
+	if not outerBeam then
+		outerBeam = Instance.new("Part")
+		outerBeam.Name = "FireOuterBeam"
+		outerBeam.Anchored = true
+		outerBeam.CanCollide = false
+		outerBeam.Shape = Enum.PartType.Cylinder
+		outerBeam.Material = Enum.Material.Neon
+		outerBeam.Color = Color3.fromRGB(255, 85, 15)
+		outerBeam.Transparency = 0.42
+		outerBeam.Parent = streamFolder
+
+		local fireEmitter = Instance.new("Fire")
+		fireEmitter.Name = "DragonBreathFireFx"
+		fireEmitter.Color = Color3.fromRGB(255, 175, 35)
+		fireEmitter.SecondaryColor = Color3.fromRGB(255, 55, 10)
+		fireEmitter.Heat = 25
+		fireEmitter.Parent = outerBeam
+
+		local fireLight = Instance.new("PointLight")
+		fireLight.Name = "DragonBreathLight"
+		fireLight.Color = Color3.fromRGB(255, 145, 30)
+		fireLight.Brightness = 8
+		fireLight.Parent = outerBeam
+	end
+	local flicker = 1 + math.sin(os.clock() * 38) * 0.14
+	outerBeam.Size = Vector3.new(safeRange, (beamRadius * 2.1) * flicker, (beamRadius * 2.1) * flicker)
+	outerBeam.CFrame = CFrame.lookAt(midPos, endPos) * CFrame.Angles(0, math.rad(90), 0)
+
+	local fireFx = outerBeam:FindFirstChild("DragonBreathFireFx")
+	if fireFx then
+		fireFx.Size = math.clamp(beamRadius * 4.5, 4, 30)
+	end
+	local fireLight = outerBeam:FindFirstChild("DragonBreathLight")
+	if fireLight then
+		fireLight.Range = math.clamp(rangeDist * 0.45, 16, 120)
+	end
+
+	-- เสียงพ่นไฟต่อเนื่อง
+	if (os.clock() - lastFireSoundTime) > 1.35 then
+		lastFireSoundTime = os.clock()
+		playSound(rig.head, "rbxassetid://138186576", 2.2, 1.35)
+	end
+
+	-- ตรวจจับผู้เล่นคนอื่นที่อยู่ในลำเปลวไฟตลอดระยะ 1-1000 หน่วย -> รีเซ็ต/ดีดตัวละครทันที
+	local hitRadius = math.max(beamRadius * 2.6, 8.0)
+	for _, otherPlr in ipairs(Players:GetPlayers()) do
+		if otherPlr ~= player and otherPlr.Character then
+			local oHum = getHumanoid(otherPlr.Character)
+			local oRoot = getRoot(otherPlr.Character)
+			if oHum and oRoot then
+				local matchedHit = false
+				for _, part in ipairs(otherPlr.Character:GetDescendants()) do
+					if part:IsA("BasePart") then
+						local toPart = part.Position - mouthOrigin
+						local alongDist = toPart:Dot(lookDir)
+						if alongDist >= -4 and alongDist <= (safeRange + 5) then
+							local closestPt = mouthOrigin + (lookDir * math.clamp(alongDist, 0, safeRange))
+							local perpDist = (part.Position - closestPt).Magnitude
+							if perpDist <= (hitRadius + part.Size.Magnitude * 0.25) then
+								matchedHit = true
+								break
+							end
+						end
+					end
+				end
+				if matchedHit then
+					resetHitPlayerCharacter(otherPlr, lookDir)
+				end
+			end
+		end
+	end
+end
+
+DragonFireBtn.MouseButton1Click:Connect(function()
+	if not State.MorphDragon or State.IsTransforming then
+		return
+	end
+	State.DragonFireActive = not State.DragonFireActive
+	updateDragonFireBtnVisual()
+	if not State.DragonFireActive then
+		clearDragonFireVisuals()
+	end
+end)
+
+--------------------------------------------------
+-- หมวดหมู่ภาพสวย: เงา / แสงแดด (พระอาทิตย์สมจริง + แสงส่องลงมา) / หมอกบางๆ
+--------------------------------------------------
+local VisualFolder = Instance.new("Folder")
+VisualFolder.Name = "FFH4X_Visuals"
+VisualFolder.Parent = Workspace
+
+local SavedVisualProps = nil
+
+local function snapshotVisualProps()
+	if SavedVisualProps then return end
+	SavedVisualProps = {
+		GlobalShadows = Lighting.GlobalShadows,
+		ClockTime = Lighting.ClockTime,
+		GeographicLatitude = Lighting.GeographicLatitude,
+		ExposureCompensation = Lighting.ExposureCompensation,
+		Brightness = Lighting.Brightness,
+		Ambient = Lighting.Ambient,
+		OutdoorAmbient = Lighting.OutdoorAmbient,
+		ColorShift_Top = Lighting.ColorShift_Top,
+		FogStart = Lighting.FogStart,
+		FogEnd = Lighting.FogEnd,
+		FogColor = Lighting.FogColor,
+	}
+end
+
+local function clearSunAndRays()
+	for _, child in ipairs(VisualFolder:GetChildren()) do
+		child:Destroy()
+	end
+	local rays = Lighting:FindFirstChild("FFH4X_SunRays")
+	if rays then rays:Destroy() end
+	local bloom = Lighting:FindFirstChild("FFH4X_SunBloom")
+	if bloom then bloom:Destroy() end
+end
+
+local function clearSoftFog()
+	local fogAtmo = Lighting:FindFirstChild("FFH4X_SoftFogAtmo")
+	if fogAtmo then fogAtmo:Destroy() end
+end
+
+local function applyShadowEffect(enabled)
+	snapshotVisualProps()
+	pcall(function()
+		if enabled then
+			Lighting.GlobalShadows = true
+			Lighting.OutdoorAmbient = Color3.fromRGB(75, 78, 92)
+			Lighting.Ambient = Color3.fromRGB(55, 58, 70)
+		else
+			Lighting.GlobalShadows = SavedVisualProps.GlobalShadows
+			if not State.VisualSunlight then
+				Lighting.OutdoorAmbient = SavedVisualProps.OutdoorAmbient
+				Lighting.Ambient = SavedVisualProps.Ambient
+			end
+		end
+	end)
+end
+
+local function buildRealisticSunAndRays(rootPos)
+	clearSunAndRays()
+	local center = rootPos or Vector3.new(0, 0, 0)
+	local sunDir = Vector3.new(-0.55, 0.72, -0.42).Unit
+	local sunPos = center + sunDir * 240
+
+	-- ดวงอาทิตย์สมจริง (แกนสว่างจ้า + รัศมีเรืองแสง) ไม่สร้างแท่งแสงที่พุ่งลงมาจากฟ้า
+	local sunCore = Instance.new("Part")
+	sunCore.Name = "FFH4X_SunCore"
+	sunCore.Anchored = true
+	sunCore.CanCollide = false
+	sunCore.Shape = Enum.PartType.Ball
+	sunCore.Material = Enum.Material.Neon
+	sunCore.Color = Color3.fromRGB(255, 248, 215)
+	sunCore.Size = Vector3.new(34, 34, 34)
+	sunCore.CFrame = CFrame.lookAt(sunPos, center)
+	sunCore.Parent = VisualFolder
+
+	local sunHalo = Instance.new("Part")
+	sunHalo.Name = "FFH4X_SunHalo"
+	sunHalo.Anchored = true
+	sunHalo.CanCollide = false
+	sunHalo.Shape = Enum.PartType.Ball
+	sunHalo.Material = Enum.Material.Neon
+	sunHalo.Color = Color3.fromRGB(255, 205, 110)
+	sunHalo.Transparency = 0.55
+	sunHalo.Size = Vector3.new(58, 58, 58)
+	sunHalo.CFrame = CFrame.lookAt(sunPos, center)
+	sunHalo.Parent = VisualFolder
+
+	local sunLight = Instance.new("PointLight")
+	sunLight.Color = Color3.fromRGB(255, 232, 180)
+	sunLight.Brightness = 12
+	sunLight.Range = 120
+	sunLight.Parent = sunCore
+end
+
+local function applySunlightEffect(enabled)
+	snapshotVisualProps()
+	local char = getChar()
+	local root = getRoot(char)
+	pcall(function()
+		if enabled then
+			Lighting.GlobalShadows = true
+			Lighting.ClockTime = 11.5
+			Lighting.GeographicLatitude = 15
+			Lighting.Brightness = 3.2
+			Lighting.ExposureCompensation = 0.25
+			Lighting.ColorShift_Top = Color3.fromRGB(255, 235, 190)
+			Lighting.OutdoorAmbient = Color3.fromRGB(165, 155, 135)
+			Lighting.Ambient = Color3.fromRGB(115, 110, 98)
+
+			local rays = Lighting:FindFirstChild("FFH4X_SunRays") or Instance.new("SunRaysEffect")
+			rays.Name = "FFH4X_SunRays"
+			rays.Intensity = 0.25
+			rays.Spread = 0.65
+			rays.Parent = Lighting
+
+			local bloom = Lighting:FindFirstChild("FFH4X_SunBloom") or Instance.new("BloomEffect")
+			bloom.Name = "FFH4X_SunBloom"
+			bloom.Intensity = 0.45
+			bloom.Size = 24
+			bloom.Threshold = 0.95
+			bloom.Parent = Lighting
+
+			buildRealisticSunAndRays(root and root.Position or Vector3.new(0, 0, 0))
+		else
+			clearSunAndRays()
+			Lighting.ClockTime = SavedVisualProps.ClockTime
+			Lighting.GeographicLatitude = SavedVisualProps.GeographicLatitude
+			Lighting.Brightness = SavedVisualProps.Brightness
+			Lighting.ExposureCompensation = SavedVisualProps.ExposureCompensation
+			Lighting.ColorShift_Top = SavedVisualProps.ColorShift_Top
+			if State.VisualShadow then
+				Lighting.GlobalShadows = true
+				Lighting.OutdoorAmbient = Color3.fromRGB(75, 78, 92)
+				Lighting.Ambient = Color3.fromRGB(55, 58, 70)
+			else
+				Lighting.GlobalShadows = SavedVisualProps.GlobalShadows
+				Lighting.OutdoorAmbient = SavedVisualProps.OutdoorAmbient
+				Lighting.Ambient = SavedVisualProps.Ambient
+			end
+		end
+	end)
+end
+
+local function applySoftFogEffect(enabled)
+	snapshotVisualProps()
+	pcall(function()
+		if enabled then
+			local fogAtmo = Lighting:FindFirstChild("FFH4X_SoftFogAtmo") or Instance.new("Atmosphere")
+			fogAtmo.Name = "FFH4X_SoftFogAtmo"
+			fogAtmo.Density = 0.24
+			fogAtmo.Offset = 0.25
+			fogAtmo.Color = Color3.fromRGB(215, 228, 240)
+			fogAtmo.Decay = Color3.fromRGB(190, 205, 220)
+			fogAtmo.Glare = 0.15
+			fogAtmo.Haze = 1.4
+			fogAtmo.Parent = Lighting
+
+			Lighting.FogColor = Color3.fromRGB(210, 222, 235)
+			Lighting.FogStart = 45
+			Lighting.FogEnd = 260
+		else
+			clearSoftFog()
+			Lighting.FogColor = SavedVisualProps.FogColor
+			Lighting.FogStart = SavedVisualProps.FogStart
+			Lighting.FogEnd = SavedVisualProps.FogEnd
+		end
+	end)
+end
+
+makeToggle(PageVisual, "เงา", Color3.fromRGB(165, 180, 255), function(on)
+	State.VisualShadow = on
+	applyShadowEffect(on)
+end)
+
+makeToggle(PageVisual, "แสงแดด (พระอาทิตย์ + ลำแสง)", Color3.fromRGB(255, 205, 55), function(on)
+	State.VisualSunlight = on
+	applySunlightEffect(on)
+end)
+
+makeToggle(PageVisual, "หมอก (หมอกบางๆ)", Color3.fromRGB(175, 225, 245), function(on)
+	State.VisualFog = on
+	applySoftFogEffect(on)
+end)
+
+--------------------------------------------------
+-- ฟังก์ชัน ภาพสมจริง (Real-World Natural Color Grading & True-to-Life Material Tone)
+--------------------------------------------------
+local Saved4KPartProps = setmetatable({}, { __mode = "k" })
+local Saved4KTerrainProps = nil
+local Saved4KLightingFull = nil
+local Saved4KSky = nil
+local Realistic4KDescConn = nil
+
+-- แปลงสีวัตถุในแมพให้เข้าใกล้สีธรรมชาติในชีวิตจริง (ลดความสด/นีออนจัดจ้านเกินจริง และปรับโทนตามประเภทวัตถุ)
+local function toNaturalRealColor(col, mat, nameLow, sz)
+	if not col then return Color3.fromRGB(165, 165, 165) end
+	local r, g, b = col.R, col.G, col.B
+
+	-- ตรวจจับวัตถุตามชื่อหรือประเภทเพื่อปรับสีให้เหมือนของจริงในชีวิตจริง
+	if string.find(nameLow, "grass") or string.find(nameLow, "lawn") or string.find(nameLow, "turf") or string.find(nameLow, "field") or mat == Enum.Material.Grass then
+		-- สีหญ้าธรรมชาติในชีวิตจริง (เขียวหม่นธรรมชาติ ไม่เขียวสะท้อนแสงนีออน)
+		return Color3.fromRGB(68, 108, 46)
+	elseif string.find(nameLow, "leaf") or string.find(nameLow, "leaves") or string.find(nameLow, "foliage") or string.find(nameLow, "bush") or string.find(nameLow, "tree") then
+		if string.find(nameLow, "trunk") or string.find(nameLow, "wood") or string.find(nameLow, "bark") or string.find(nameLow, "log") then
+			return Color3.fromRGB(92, 64, 42)
+		end
+		return Color3.fromRGB(56, 94, 40)
+	elseif string.find(nameLow, "wood") or string.find(nameLow, "plank") or string.find(nameLow, "fence") or string.find(nameLow, "timber") or mat == Enum.Material.Wood or mat == Enum.Material.WoodPlanks then
+		-- สีไม้จริง (ไม้โอ๊ค / ไม้เนื้อแข็งโทนน้ำตาลอบอุ่น)
+		return Color3.fromRGB(112, 78, 50)
+	elseif string.find(nameLow, "road") or string.find(nameLow, "street") or string.find(nameLow, "asphalt") or string.find(nameLow, "path") or string.find(nameLow, "sidewalk") or mat == Enum.Material.Asphalt then
+		-- สีพื้นถนน/ทางเดินหินปูในชีวิตจริง (เทาหินธรรมชาติ)
+		return Color3.fromRGB(118, 115, 110)
+	elseif string.find(nameLow, "stone") or string.find(nameLow, "rock") or string.find(nameLow, "cobble") or string.find(nameLow, "brick") or string.find(nameLow, "concrete") or mat == Enum.Material.Cobblestone or mat == Enum.Material.Brick or mat == Enum.Material.Concrete or mat == Enum.Material.Slate then
+		-- สีหิน/อิฐ/คอนกรีตธรรมชาติ: ผสมสีเดิมเข้ากับโทนหิน/อิฐจริงไม่ให้จัดจ้านเกินไป
+		local baseStone = Color3.fromRGB(132, 126, 120)
+		return Color3.new(
+			math.clamp(r * 0.45 + baseStone.R * 0.55, 0.14, 0.72),
+			math.clamp(g * 0.45 + baseStone.G * 0.55, 0.14, 0.72),
+			math.clamp(b * 0.45 + baseStone.B * 0.55, 0.14, 0.72)
+		)
+	elseif string.find(nameLow, "water") or string.find(nameLow, "fountain") or string.find(nameLow, "pool") or string.find(nameLow, "sea") or string.find(nameLow, "river") then
+		if string.find(nameLow, "water") or string.find(nameLow, "sea") or string.find(nameLow, "river") then
+			return Color3.fromRGB(42, 108, 138)
+		end
+	end
+
+	-- สำหรับชิ้นส่วนทั่วไปของอาคาร/สิ่งของ: ลดความอิ่มสี (Saturation) ที่จัดจ้านเกินจริงให้เหมือนสีของจริงในชีวิตจริง
+	local maxC = math.max(r, g, b)
+	local minC = math.min(r, g, b)
+	local lum = (maxC + minC) * 0.5
+	local sat = (maxC - minC)
+	-- ดึงสีที่สดจัด (> 0.35) เข้าหาโทนสีธรรมชาติที่เป็นกลางมากขึ้น
+	local desatFactor = (sat > 0.35) and 0.62 or 0.82
+	local nr = lum + (r - lum) * desatFactor
+	local ng = lum + (g - lum) * desatFactor
+	local nb = lum + (b - lum) * desatFactor
+
+	-- จำกัดช่วงความสว่างไม่ให้แสบตาหรือมืดทึบจนเกินไป
+	return Color3.new(
+		math.clamp(nr, 0.08, 0.86),
+		math.clamp(ng, 0.08, 0.86),
+		math.clamp(nb, 0.08, 0.86)
+	)
+end
+
+local function enhanceSinglePart4K(inst)
+	if not State.VisualRealistic4K then return end
+	if not inst or not inst.Parent then return end
+	if inst:IsDescendantOf(MorphFolder) or inst:IsDescendantOf(VisualFolder) then return end
+	local myChar = getChar()
+	if myChar and inst:IsDescendantOf(myChar) then return end
+
+	if inst:IsA("BasePart") then
+		if not Saved4KPartProps[inst] then
+			Saved4KPartProps[inst] = {
+				Material = inst.Material,
+				Color = inst.Color,
+				Reflectance = inst.Reflectance,
+				CastShadow = inst.CastShadow,
+			}
+		end
+		local origCol = Saved4KPartProps[inst].Color
+		local origMat = Saved4KPartProps[inst].Material
+		local nameLow = string.lower(inst.Name)
+		local sz = inst.Size
+
+		inst.CastShadow = true
+		inst.Color = toNaturalRealColor(origCol, origMat, nameLow, sz)
+
+		if origMat == Enum.Material.Neon then
+			-- ลดแสงนีออนจ้าๆ ให้กลายเป็นพื้นผิวเรืองแสงแบบนุ่มนวลเหมือนหลอดไฟ/วัสดุจริง
+			inst.Material = Enum.Material.SmoothPlastic
+			inst.Reflectance = 0.06
+		elseif origMat == Enum.Material.Plastic or origMat == Enum.Material.SmoothPlastic then
+			if string.find(nameLow, "glass") or string.find(nameLow, "window") or inst.Transparency > 0.25 then
+				inst.Material = Enum.Material.Glass
+				inst.Reflectance = math.max(inst.Reflectance, 0.22)
+			elseif string.find(nameLow, "grass") or string.find(nameLow, "leaf") or string.find(nameLow, "bush") then
+				inst.Material = Enum.Material.Grass
+				inst.Reflectance = 0.0
+			elseif string.find(nameLow, "wood") or string.find(nameLow, "plank") or string.find(nameLow, "fence") then
+				inst.Material = Enum.Material.WoodPlanks
+				inst.Reflectance = 0.02
+			elseif string.find(nameLow, "road") or string.find(nameLow, "path") or string.find(nameLow, "stone") or string.find(nameLow, "brick") then
+				inst.Material = Enum.Material.Cobblestone
+				inst.Reflectance = 0.03
+			elseif (sz.X >= 18 and sz.Z >= 18 and sz.Y <= 6) then
+				inst.Material = Enum.Material.Concrete
+				inst.Reflectance = 0.03
+			else
+				inst.Material = Enum.Material.SmoothPlastic
+				inst.Reflectance = 0.04
+			end
+		else
+			inst.Reflectance = math.min(inst.Reflectance, 0.15)
+		end
+	elseif inst:IsA("Light") then
+		if not Saved4KPartProps[inst] then
+			Saved4KPartProps[inst] = {
+				Shadows = inst.Shadows,
+				Brightness = inst.Brightness,
+				Color = inst.Color,
+			}
+		end
+		inst.Shadows = true
+		inst.Brightness = math.min(inst.Brightness * 0.9, 5)
+		inst.Color = Color3.fromRGB(255, 246, 230)
+	end
+end
+
+local function applyRealistic4KEffect(enabled)
+	snapshotVisualProps()
+	pcall(function()
+		if enabled then
+			if not Saved4KLightingFull then
+				Saved4KLightingFull = {
+					Technology = Lighting.Technology,
+					GlobalShadows = Lighting.GlobalShadows,
+					ShadowSoftness = Lighting.ShadowSoftness,
+					EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+					EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+					Brightness = Lighting.Brightness,
+					ExposureCompensation = Lighting.ExposureCompensation,
+					ClockTime = Lighting.ClockTime,
+					OutdoorAmbient = Lighting.OutdoorAmbient,
+					Ambient = Lighting.Ambient,
+					ColorShift_Top = Lighting.ColorShift_Top,
+					ColorShift_Bottom = Lighting.ColorShift_Bottom,
+				}
+			end
+
+			-- แสงกลางวันธรรมชาติเหมือนชีวิตจริง (ไม่ส้มจ้าหรือฟ้าจัดเกินไป)
+			pcall(function()
+				Lighting.Technology = Enum.Technology.Future
+			end)
+			Lighting.GlobalShadows = true
+			Lighting.ShadowSoftness = 0.45
+			Lighting.EnvironmentDiffuseScale = 1.0
+			Lighting.EnvironmentSpecularScale = 0.45
+			Lighting.Brightness = 2.25
+			Lighting.ExposureCompensation = 0.0
+			Lighting.ClockTime = 13.5
+			Lighting.OutdoorAmbient = Color3.fromRGB(145, 148, 152)
+			Lighting.Ambient = Color3.fromRGB(98, 100, 104)
+			Lighting.ColorShift_Top = Color3.fromRGB(255, 252, 245)
+			Lighting.ColorShift_Bottom = Color3.fromRGB(130, 128, 124)
+
+			-- น้ำในแมพโทนธรรมชาติสมจริง
+			local terrain = Workspace:FindFirstChildOfClass("Terrain")
+			if terrain then
+				if not Saved4KTerrainProps then
+					Saved4KTerrainProps = {
+						WaterReflectance = terrain.WaterReflectance,
+						WaterTransparency = terrain.WaterTransparency,
+						WaterWaveSize = terrain.WaterWaveSize,
+						WaterWaveSpeed = terrain.WaterWaveSpeed,
+						WaterColor = terrain.WaterColor,
+					}
+				end
+				terrain.WaterReflectance = 0.65
+				terrain.WaterTransparency = 0.25
+				terrain.WaterWaveSize = 0.16
+				terrain.WaterWaveSpeed = 8
+				terrain.WaterColor = Color3.fromRGB(48, 118, 145)
+			end
+
+			-- บรรยากาศและท้องฟ้าสีธรรมชาติสมจริง
+			local atmo4k = Lighting:FindFirstChild("FFH4X_4K_Atmo") or Instance.new("Atmosphere")
+			atmo4k.Name = "FFH4X_4K_Atmo"
+			atmo4k.Density = 0.2
+			atmo4k.Offset = 0.15
+			atmo4k.Color = Color3.fromRGB(218, 228, 238)
+			atmo4k.Decay = Color3.fromRGB(178, 192, 206)
+			atmo4k.Glare = 0.12
+			atmo4k.Haze = 0.75
+			atmo4k.Parent = Lighting
+
+			local existingSky = Lighting:FindFirstChildOfClass("Sky")
+			if existingSky and existingSky.Name ~= "FFH4X_4K_Sky" then
+				Saved4KSky = existingSky
+				existingSky.Parent = nil
+			end
+			local sky4k = Lighting:FindFirstChild("FFH4X_4K_Sky") or Instance.new("Sky")
+			sky4k.Name = "FFH4X_4K_Sky"
+			sky4k.CelestialBodiesShown = true
+			sky4k.SunAngularSize = 11
+			sky4k.MoonAngularSize = 11
+			sky4k.StarCount = 2500
+			sky4k.Parent = Lighting
+
+			-- ปรับโทนสีและคอนทราสต์ให้สมดุลเหมือนกล้องถ่ายภาพในชีวิตจริง (ไม่โอเวอร์/ไม่สดเกินจริง)
+			local cc4k = Lighting:FindFirstChild("FFH4X_4K_ColorCorrection") or Instance.new("ColorCorrectionEffect")
+			cc4k.Name = "FFH4X_4K_ColorCorrection"
+			cc4k.Brightness = 0.0
+			cc4k.Contrast = 0.12
+			cc4k.Saturation = -0.14
+			cc4k.TintColor = Color3.fromRGB(252, 250, 246)
+			cc4k.Parent = Lighting
+
+			local bloom4k = Lighting:FindFirstChild("FFH4X_4K_Bloom") or Instance.new("BloomEffect")
+			bloom4k.Name = "FFH4X_4K_Bloom"
+			bloom4k.Intensity = 0.22
+			bloom4k.Size = 18
+			bloom4k.Threshold = 1.05
+			bloom4k.Parent = Lighting
+
+			local rays4k = Lighting:FindFirstChild("FFH4X_4K_SunRays") or Instance.new("SunRaysEffect")
+			rays4k.Name = "FFH4X_4K_SunRays"
+			rays4k.Intensity = 0.14
+			rays4k.Spread = 0.55
+			rays4k.Parent = Lighting
+
+			pcall(function()
+				settings().Rendering.QualityLevel = Enum.QualityLevel.Level21
+			end)
+
+			task.spawn(function()
+				local allDesc = Workspace:GetDescendants()
+				for idx, inst in ipairs(allDesc) do
+					if not State.VisualRealistic4K then break end
+					enhanceSinglePart4K(inst)
+					if idx % 350 == 0 then
+						RunService.Heartbeat:Wait()
+					end
+				end
+			end)
+
+			if Realistic4KDescConn then
+				Realistic4KDescConn:Disconnect()
+				Realistic4KDescConn = nil
+			end
+			Realistic4KDescConn = Workspace.DescendantAdded:Connect(function(newInst)
+				if State.VisualRealistic4K then
+					enhanceSinglePart4K(newInst)
+				end
+			end)
+		else
+			if Realistic4KDescConn then
+				Realistic4KDescConn:Disconnect()
+				Realistic4KDescConn = nil
+			end
+
+			for _, fxName in ipairs({
+				"FFH4X_4K_Atmo",
+				"FFH4X_4K_Sky",
+				"FFH4X_4K_ColorCorrection",
+				"FFH4X_4K_Bloom",
+				"FFH4X_4K_SunRays",
+				"FFH4X_4K_DepthOfField",
+			}) do
+				local fxObj = Lighting:FindFirstChild(fxName)
+				if fxObj then fxObj:Destroy() end
+			end
+
+			if Saved4KSky then
+				Saved4KSky.Parent = Lighting
+				Saved4KSky = nil
+			end
+
+			local terrain = Workspace:FindFirstChildOfClass("Terrain")
+			if terrain and Saved4KTerrainProps then
+				terrain.WaterReflectance = Saved4KTerrainProps.WaterReflectance
+				terrain.WaterTransparency = Saved4KTerrainProps.WaterTransparency
+				terrain.WaterWaveSize = Saved4KTerrainProps.WaterWaveSize
+				terrain.WaterWaveSpeed = Saved4KTerrainProps.WaterWaveSpeed
+				terrain.WaterColor = Saved4KTerrainProps.WaterColor
+				Saved4KTerrainProps = nil
+			end
+
+			if Saved4KLightingFull then
+				pcall(function()
+					Lighting.Technology = Saved4KLightingFull.Technology
+				end)
+				Lighting.GlobalShadows = Saved4KLightingFull.GlobalShadows
+				Lighting.ShadowSoftness = Saved4KLightingFull.ShadowSoftness
+				Lighting.EnvironmentDiffuseScale = Saved4KLightingFull.EnvironmentDiffuseScale
+				Lighting.EnvironmentSpecularScale = Saved4KLightingFull.EnvironmentSpecularScale
+				Lighting.Brightness = Saved4KLightingFull.Brightness
+				Lighting.ExposureCompensation = Saved4KLightingFull.ExposureCompensation
+				Lighting.ClockTime = Saved4KLightingFull.ClockTime
+				Lighting.OutdoorAmbient = Saved4KLightingFull.OutdoorAmbient
+				Lighting.Ambient = Saved4KLightingFull.Ambient
+				Lighting.ColorShift_Top = Saved4KLightingFull.ColorShift_Top
+				Lighting.ColorShift_Bottom = Saved4KLightingFull.ColorShift_Bottom
+				Saved4KLightingFull = nil
+			end
+
+			task.spawn(function()
+				local count = 0
+				for inst, props in pairs(Saved4KPartProps) do
+					if inst and inst.Parent then
+						if inst:IsA("BasePart") then
+							inst.Material = props.Material
+							if props.Color then inst.Color = props.Color end
+							inst.Reflectance = props.Reflectance
+							inst.CastShadow = props.CastShadow
+						elseif inst:IsA("Light") then
+							inst.Shadows = props.Shadows
+							inst.Brightness = props.Brightness
+							if props.Color then inst.Color = props.Color end
+						end
+					end
+					Saved4KPartProps[inst] = nil
+					count += 1
+					if count % 400 == 0 then
+						RunService.Heartbeat:Wait()
+					end
+				end
+			end)
+
+			if State.VisualShadow then applyShadowEffect(true) end
+			if State.VisualSunlight then applySunlightEffect(true) end
+			if State.VisualFog then applySoftFogEffect(true) end
+		end
+	end)
+end
+
+makeToggle(PageVisual, "ภาพสมจริง (ระดับ 4K Ultra)", Color3.fromRGB(255, 165, 35), function(on)
+	State.VisualRealistic4K = on
+	applyRealistic4KEffect(on)
+end)
+
+--------------------------------------------------
+-- หมวดหมู่ฟริ้นคน: เลือกผู้เล่นในเซิร์ฟ + กด "พริ้น" ดีดผู้เล่นออกนอกแมพ
+--------------------------------------------------
+local selectedFlingPlayer = nil
+
+local SelectedLabel = Instance.new("TextLabel")
+SelectedLabel.LayoutOrder = 1
+SelectedLabel.Size = UDim2.new(1, -6, 0, 28)
+SelectedLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+SelectedLabel.TextColor3 = Color3.fromRGB(255, 175, 70)
+SelectedLabel.Font = Enum.Font.GothamBold
+SelectedLabel.TextSize = 12
+SelectedLabel.Text = "ผู้เล่นที่เลือก: ยังไม่ได้เลือก"
+SelectedLabel.Parent = PageFling
+Instance.new("UICorner", SelectedLabel).CornerRadius = UDim.new(0, 7)
+
+local antiFlingBtn = makeToggle(PageFling, "ป้องกันการโดนฟริ้น/เตะ", Color3.fromRGB(55, 215, 130), function(on)
+	State.AntiFling = on
+	local char = getChar()
+	local root = getRoot(char)
+	if not on and char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = true
+			end
+		end
+	elseif on and root then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end)
+antiFlingBtn.LayoutOrder = 2
+
+local FlingActionBtn = Instance.new("TextButton")
+FlingActionBtn.LayoutOrder = 3
+FlingActionBtn.Size = UDim2.new(1, -6, 0, 36)
+FlingActionBtn.BackgroundColor3 = Color3.fromRGB(235, 45, 75)
+FlingActionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+FlingActionBtn.Font = Enum.Font.GothamBlack
+FlingActionBtn.TextSize = 14
+FlingActionBtn.Text = "พริ้น (ฟริ้นออกนอกแมพ)"
+FlingActionBtn.Parent = PageFling
+Instance.new("UICorner", FlingActionBtn).CornerRadius = UDim.new(0, 8)
+
+local EmergencyStopBtn = Instance.new("TextButton")
+EmergencyStopBtn.LayoutOrder = 4
+EmergencyStopBtn.Size = UDim2.new(1, -6, 0, 34)
+EmergencyStopBtn.BackgroundColor3 = Color3.fromRGB(140, 20, 30)
+EmergencyStopBtn.TextColor3 = Color3.fromRGB(255, 220, 220)
+EmergencyStopBtn.Font = Enum.Font.GothamBlack
+EmergencyStopBtn.TextSize = 13
+EmergencyStopBtn.Text = "หยุดฉุกเฉิน (ยกเลิกฟริ้นทันที)"
+EmergencyStopBtn.Parent = PageFling
+Instance.new("UICorner", EmergencyStopBtn).CornerRadius = UDim.new(0, 8)
+local StopStroke = Instance.new("UIStroke", EmergencyStopBtn)
+StopStroke.Color = Color3.fromRGB(255, 85, 85)
+StopStroke.Thickness = 1.2
+
+local RefreshPlayersBtn = Instance.new("TextButton")
+RefreshPlayersBtn.LayoutOrder = 5
+RefreshPlayersBtn.Size = UDim2.new(1, -6, 0, 28)
+RefreshPlayersBtn.BackgroundColor3 = Color3.fromRGB(36, 36, 48)
+RefreshPlayersBtn.TextColor3 = Color3.fromRGB(160, 225, 255)
+RefreshPlayersBtn.Font = Enum.Font.GothamBold
+RefreshPlayersBtn.TextSize = 12
+RefreshPlayersBtn.Text = "รีเฟรชรายชื่อผู้เล่นในเซิร์ฟ"
+RefreshPlayersBtn.Parent = PageFling
+Instance.new("UICorner", RefreshPlayersBtn).CornerRadius = UDim.new(0, 7)
+
+-- ใช้ Frame ปกติ + UIListLayout แทน ScrollingFrame ซ้อน ScrollingFrame เพื่อไม่ให้ซ่อน/ตัดรายการบนมือถือ
+local PlayerListFrame = Instance.new("Frame")
+PlayerListFrame.Name = "PlayerListFrame"
+PlayerListFrame.LayoutOrder = 6
+PlayerListFrame.Size = UDim2.new(1, -6, 0, 46)
+PlayerListFrame.AutomaticSize = Enum.AutomaticSize.Y
+PlayerListFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+PlayerListFrame.BorderSizePixel = 0
+PlayerListFrame.Parent = PageFling
+Instance.new("UICorner", PlayerListFrame).CornerRadius = UDim.new(0, 8)
+
+local listPad = Instance.new("UIPadding")
+listPad.PaddingTop = UDim.new(0, 6)
+listPad.PaddingBottom = UDim.new(0, 6)
+listPad.PaddingLeft = UDim.new(0, 6)
+listPad.PaddingRight = UDim.new(0, 6)
+listPad.Parent = PlayerListFrame
+
+local PlayerListLayout = Instance.new("UIListLayout")
+PlayerListLayout.Padding = UDim.new(0, 6)
+PlayerListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+PlayerListLayout.Parent = PlayerListFrame
+
+local avatarCache = {}
+
+local function getPlayerAvatarUrl(plr)
+	if not plr or not plr.Parent then
+		return "rbxasset://textures/ui/GuiImagePlaceholder.png"
+	end
+	local uid = tonumber(plr.UserId)
+	if not uid or uid <= 0 then
+		return "rbxasset://textures/ui/GuiImagePlaceholder.png"
+	end
+	if avatarCache[uid] then
+		return avatarCache[uid]
+	end
+	local ok, content = pcall(function()
+		return Players:GetUserThumbnailAsync(
+			uid,
+			Enum.ThumbnailType.HeadShot,
+			Enum.ThumbnailSize.Size100x100
+		)
+	end)
+	if ok and type(content) == "string" and content ~= "" then
+		avatarCache[uid] = content
+		return content
+	end
+	-- สำรองด้วย Roblox headshot URL ตรงๆ กรณี GetUserThumbnailAsync คืนค่าว่างในบางเซิร์ฟ/ตัวรัน
+	local fallbackUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uid) .. "&w=150&h=150"
+	return fallbackUrl
+end
+
+local function rebuildPlayerList()
+	for _, child in ipairs(PlayerListFrame:GetChildren()) do
+		if child:IsA("TextButton") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+
+	local allPlayers = Players:GetPlayers()
+	local targets = {}
+	for _, plr in ipairs(allPlayers) do
+		if plr ~= player then
+			table.insert(targets, plr)
+		end
+	end
+
+	-- หากในเซิร์ฟมีแค่ผู้เล่นเราคนเดียว ให้แสดงปุ่มตัวเราเองด้วยเพื่อให้ทดสอบกดเลือก/ดูโปรไฟล์ได้
+	if #targets == 0 and player then
+		table.insert(targets, player)
+	end
+
+	table.sort(targets, function(a, b)
+		return string.lower(a.Name) < string.lower(b.Name)
+	end)
+
+	if #targets == 0 then
+		local emptyLbl = Instance.new("TextLabel")
+		emptyLbl.LayoutOrder = 1
+		emptyLbl.Size = UDim2.new(1, 0, 0, 32)
+		emptyLbl.BackgroundTransparency = 1
+		emptyLbl.TextColor3 = Color3.fromRGB(180, 180, 195)
+		emptyLbl.Font = Enum.Font.GothamBold
+		emptyLbl.TextSize = 12
+		emptyLbl.Text = "ไม่พบรายชื่อผู้เล่นในเซิร์ฟ"
+		emptyLbl.Parent = PlayerListFrame
+		return
+	end
+
+	for idx, plr in ipairs(targets) do
+		local isSelected = (selectedFlingPlayer == plr)
+		local pBtn = Instance.new("TextButton")
+		pBtn.Name = "PlayerRow_" .. tostring(plr.UserId)
+		pBtn.LayoutOrder = idx
+		pBtn.Size = UDim2.new(1, 0, 0, 42)
+		pBtn.BackgroundColor3 = isSelected and Color3.fromRGB(255, 115, 20) or Color3.fromRGB(32, 32, 42)
+		pBtn.BorderSizePixel = 0
+		pBtn.Text = ""
+		pBtn.AutoButtonColor = true
+		pBtn.Parent = PlayerListFrame
+		Instance.new("UICorner", pBtn).CornerRadius = UDim.new(0, 8)
+
+		local rowStroke = Instance.new("UIStroke")
+		rowStroke.Color = isSelected and Color3.fromRGB(255, 210, 120) or Color3.fromRGB(58, 58, 76)
+		rowStroke.Thickness = isSelected and 1.5 or 1
+		rowStroke.Parent = pBtn
+
+		local avatarImg = Instance.new("ImageLabel")
+		avatarImg.Name = "AvatarImg"
+		avatarImg.Size = UDim2.new(0, 32, 0, 32)
+		avatarImg.Position = UDim2.new(0, 6, 0.5, -16)
+		avatarImg.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+		avatarImg.BorderSizePixel = 0
+		avatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(plr.UserId) .. "&w=150&h=150"
+		avatarImg.Parent = pBtn
+		Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(0, 7)
+
+		local avatarStroke = Instance.new("UIStroke")
+		avatarStroke.Color = isSelected and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(255, 130, 30)
+		avatarStroke.Thickness = 1.2
+		avatarStroke.Parent = avatarImg
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Name = "NameLabel"
+		nameLbl.Size = UDim2.new(1, -48, 1, 0)
+		nameLbl.Position = UDim2.new(0, 44, 0, 0)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.TextColor3 = isSelected and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		nameLbl.Font = Enum.Font.GothamBold
+		nameLbl.TextSize = 12
+		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		local selfTag = (plr == player) and " [คุณ]" or ""
+		nameLbl.Text = (isSelected and "✓ " or "") .. tostring(plr.DisplayName) .. " (@" .. tostring(plr.Name) .. ")" .. selfTag
+		nameLbl.Parent = pBtn
+
+		task.spawn(function()
+			local url = getPlayerAvatarUrl(plr)
+			if avatarImg and avatarImg.Parent and url then
+				avatarImg.Image = url
+			end
+		end)
+
+		pBtn.MouseButton1Click:Connect(function()
+			selectedFlingPlayer = plr
+			SelectedLabel.Text = "ผู้เล่นที่เลือก: " .. tostring(plr.DisplayName) .. " (@" .. tostring(plr.Name) .. ")"
+			rebuildPlayerList()
+		end)
+	end
+
+	RefreshPlayersBtn.Text = "รีเฟรชรายชื่อผู้เล่นในเซิร์ฟ (" .. tostring(#targets) .. " คน)"
+end
+
+local activeFlingConn = nil
+local isFlingingActive = false
+local cleanupActiveFling = nil
+local flingAnchorCFrame = nil
+
+local function stopActiveFling(reasonText)
+	isFlingingActive = false
+	if activeFlingConn then
+		activeFlingConn:Disconnect()
+		activeFlingConn = nil
+	end
+	if cleanupActiveFling then
+		local fn = cleanupActiveFling
+		cleanupActiveFling = nil
+		pcall(fn)
+	end
+	if reasonText then
+		SelectedLabel.Text = reasonText
+	end
+end
+
+local function flingTargetOutOfMap(targetPlr)
+	stopActiveFling()
+
+	local myChar = getChar()
+	local myHum = getHumanoid(myChar)
+	local myRoot = getRoot(myChar)
+	if not myChar or not myHum or not myRoot then
+		SelectedLabel.Text = "ไม่พบตัวละครของคุณในแมพ"
+		return
+	end
+
+	local targetChar = targetPlr and targetPlr.Character
+	local targetRoot = getRoot(targetChar)
+	if not targetRoot then
+		SelectedLabel.Text = "ไม่พบตัวละครผู้เล่นเป้าหมายในแมพ"
+		return
+	end
+
+	isFlingingActive = true
+	flingAnchorCFrame = myRoot.CFrame
+	local baseOriginPos = myRoot.Position
+	local flingHorizSpeed = 38000
+	local flingUpSpeed = 620
+	local spinSpeed = 22000
+
+	local origCanCollide = {}
+	local origStateEnabled = {}
+	for _, st in ipairs({
+		Enum.HumanoidStateType.FallingDown,
+		Enum.HumanoidStateType.Ragdoll,
+		Enum.HumanoidStateType.PlatformStanding,
+		Enum.HumanoidStateType.Dead,
+	}) do
+		origStateEnabled[st] = myHum:GetStateEnabled(st)
+		pcall(function()
+			myHum:SetStateEnabled(st, false)
+		end)
+	end
+
+	for _, part in ipairs(myChar:GetDescendants()) do
+		if part:IsA("BasePart") then
+			origCanCollide[part] = part.CanCollide
+			part.CanCollide = (part.Name == "HumanoidRootPart" or part.Name == "Torso" or part.Name == "UpperTorso")
+			part.Massless = false
+		end
+	end
+
+	local bodyVel = Instance.new("BodyVelocity")
+	bodyVel.MaxForce = Vector3.new(1e8, 1e6, 1e8)
+	bodyVel.Velocity = Vector3.new(flingHorizSpeed, flingUpSpeed, -flingHorizSpeed)
+	bodyVel.Parent = myRoot
+
+	local bodyAng = Instance.new("BodyAngularVelocity")
+	bodyAng.MaxTorque = Vector3.new(1e8, 1e8, 1e8)
+	bodyAng.AngularVelocity = Vector3.new(spinSpeed, spinSpeed, spinSpeed)
+	bodyAng.Parent = myRoot
+
+	cleanupActiveFling = function()
+		if bodyVel and bodyVel.Parent then bodyVel:Destroy() end
+		if bodyAng and bodyAng.Parent then bodyAng:Destroy() end
+		for part, canCol in pairs(origCanCollide) do
+			if part and part.Parent then
+				part.CanCollide = canCol
+			end
+		end
+		local cChar = getChar()
+		local cHum = getHumanoid(cChar)
+		local cRoot = getRoot(cChar)
+		if cHum then
+			for st, enabled in pairs(origStateEnabled) do
+				pcall(function()
+					cHum:SetStateEnabled(st, enabled)
+				end)
+			end
+			pcall(function()
+				cHum.PlatformStand = false
+				if cHum.Health > 0 and cHum.Health < cHum.MaxHealth then
+					cHum.Health = math.max(cHum.Health, cHum.MaxHealth * 0.5)
+				end
+				cHum:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end)
+		end
+		if cRoot then
+			cRoot.Anchored = false
+			cRoot.AssemblyLinearVelocity = Vector3.zero
+			cRoot.AssemblyAngularVelocity = Vector3.zero
+			if flingAnchorCFrame then
+				cRoot.CFrame = flingAnchorCFrame
+			end
+		end
+		flingAnchorCFrame = nil
+		baseOriginPos = nil
+	end
+
+	SelectedLabel.Text = "กำลังฟริ้น (v35): " .. targetPlr.DisplayName .. " (@" .. targetPlr.Name .. ")"
+
+	local startTime = os.clock()
+	local maxDuration = 8.0
+	local stepIndex = 0
+	local prevTargetPos = targetRoot.Position
+	local lastSafePullTime = 0
+
+	-- ใช้ทั้ง PreSimulation และ Heartbeat เพื่อประกบเป้าหมายที่เดินหรือกระโดดได้ทันทุกเฟรมฟิสิกส์
+	local function trackAndFlingStep(dt)
+		if not isFlingingActive or not targetPlr or not targetPlr.Parent then
+			stopActiveFling("หยุดฟริ้นแล้ว")
+			return
+		end
+
+		local curChar = getChar()
+		local curHum = getHumanoid(curChar)
+		local curRoot = getRoot(curChar)
+		local tChar = targetPlr.Character
+		local tHum = getHumanoid(tChar)
+		local tRoot = getRoot(tChar)
+
+		if (os.clock() - startTime) > maxDuration or not curChar or not curHum or not curRoot or curHum.Health <= 0 or not tChar or not tRoot or not tRoot.Parent or (tHum and tHum.Health <= 0) then
+			stopActiveFling("ฟริ้นเสร็จสิ้น: " .. targetPlr.DisplayName)
+			return
+		end
+
+		if curHum.Health < curHum.MaxHealth then
+			pcall(function()
+				curHum.Health = curHum.MaxHealth
+			end)
+		end
+
+		local now = os.clock()
+		local distToOrigin = baseOriginPos and (curRoot.Position - baseOriginPos).Magnitude or 0
+		if (curRoot.Position.Y < (baseOriginPos.Y - 35) or distToOrigin > 320) and (now - lastSafePullTime) > 0.25 then
+			lastSafePullTime = now
+			curRoot.AssemblyLinearVelocity = Vector3.zero
+			curRoot.AssemblyAngularVelocity = Vector3.zero
+			curRoot.CFrame = CFrame.new(tRoot.Position + Vector3.new(0, 1.2, -1.0))
+			return
+		end
+
+		stepIndex += 1
+		local safeDt = math.clamp(dt or (1 / 60), 1 / 120, 0.05)
+		local calcVel = (tRoot.Position - prevTargetPos) / safeDt
+		prevTargetPos = tRoot.Position
+		local tVel = (tRoot.AssemblyLinearVelocity.Magnitude > calcVel.Magnitude) and tRoot.AssemblyLinearVelocity or calcVel
+		local tMoveDir = (tHum and tHum.MoveDirection) or Vector3.zero
+		local tWalkSpeed = (tHum and tHum.WalkSpeed) or 16
+		local isJumping = (tHum and tHum:GetState() == Enum.HumanoidStateType.Jumping) or (tVel.Y > 3.5)
+		local isFalling = (tHum and tHum:GetState() == Enum.HumanoidStateType.Freefall) or (tVel.Y < -3.5)
+
+		-- คาดการณ์ตำแหน่งล่วงหน้าทั้งแนวราบและแนวดิ่ง (รองรับเป้าหมายที่เดินเร็วหรือกำลังกระโดด)
+		local effectiveVel = tVel
+		if tMoveDir.Magnitude > 0.05 and Vector3.new(tVel.X, 0, tVel.Z).Magnitude < (tWalkSpeed * 0.65) then
+			effectiveVel = Vector3.new(tMoveDir.X * tWalkSpeed, tVel.Y, tMoveDir.Z * tWalkSpeed)
+		end
+
+		local leadTime = math.clamp(0.045 + (effectiveVel.Magnitude * 0.0032), 0.045, 0.18)
+		local predictedPos = tRoot.Position + Vector3.new(
+			effectiveVel.X * leadTime,
+			math.clamp(effectiveVel.Y * leadTime, -8, 12),
+			effectiveVel.Z * leadTime
+		)
+
+		local horizVel = Vector3.new(effectiveVel.X, 0, effectiveVel.Z)
+		local isMoving = horizVel.Magnitude > 1.5 or tMoveDir.Magnitude > 0.05
+
+		-- ประกบด้านหน้า-ข้างทิศทางที่เป้าหมายกำลังเดินหรือลอยตัว เพื่อให้ปะทะและดีดออกนอกแมพทันที
+		local pushDir
+		if isMoving then
+			local moveUnit = horizVel.Magnitude > 1.5 and horizVel.Unit or Vector3.new(tMoveDir.X, 0, tMoveDir.Z).Unit
+			local sweepAngle = math.sin(stepIndex * 1.45) * 0.65
+			local cosA, sinA = math.cos(sweepAngle), math.sin(sweepAngle)
+			local rotated = Vector3.new(moveUnit.X * cosA - moveUnit.Z * sinA, 0, moveUnit.X * sinA + moveUnit.Z * cosA).Unit
+			pushDir = (moveUnit * 0.72 + rotated * 0.28).Unit
+		else
+			local idleAngle = stepIndex * 1.35
+			pushDir = Vector3.new(math.cos(idleAngle), 0, math.sin(idleAngle)).Unit
+		end
+
+		local verticalOffset = 0.2
+		if isJumping then
+			verticalOffset = 0.75
+		elseif isFalling then
+			verticalOffset = -0.35
+		elseif not isMoving then
+			verticalOffset = (stepIndex % 2 == 0) and 0.65 or -0.15
+		end
+
+		local penDepth = isMoving and 0.75 or 0.35
+		local hitPos = predictedPos + Vector3.new(0, verticalOffset, 0) - (pushDir * penDepth)
+		local boost = (isMoving or isJumping) and 1.35 or 1.25
+		local jumpAssistY = isJumping and math.max(240, effectiveVel.Y * 22) or (isFalling and -140 or 0)
+		local outVel = Vector3.new(
+			pushDir.X * flingHorizSpeed * boost,
+			(flingUpSpeed * boost) + jumpAssistY + math.clamp(effectiveVel.Y * 18, -220, 420),
+			pushDir.Z * flingHorizSpeed * boost
+		)
+
+		for _, part in ipairs(tChar:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = true
+			end
+		end
+
+		for _, part in ipairs(curChar:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = (part.Name == "HumanoidRootPart" or part.Name == "Torso" or part.Name == "UpperTorso")
+				part.Massless = false
+			end
+		end
+
+		curRoot.CFrame = CFrame.lookAt(hitPos, hitPos + pushDir)
+		bodyVel.Velocity = outVel
+		bodyAng.AngularVelocity = Vector3.new(spinSpeed * boost, spinSpeed * boost, spinSpeed * boost)
+		curRoot.AssemblyLinearVelocity = outVel
+		curRoot.AssemblyAngularVelocity = Vector3.new(spinSpeed * boost, spinSpeed * boost, spinSpeed * boost)
+		SelectedLabel.Text = string.format("กำลังฟริ้น (v35) [%.1fs]: %s", maxDuration - (os.clock() - startTime), targetPlr.DisplayName)
+	end
+
+	activeFlingConn = RunService.Heartbeat:Connect(trackAndFlingStep)
+end
+
+EmergencyStopBtn.MouseButton1Click:Connect(function()
+	stopActiveFling("หยุดฟริ้นฉุกเฉินแล้ว")
+end)
+
+FlingActionBtn.MouseButton1Click:Connect(function()
+	if not selectedFlingPlayer then
+		SelectedLabel.Text = "กรุณาเลือกผู้เล่นก่อนกด พริ้น"
+		return
+	end
+	task.spawn(function()
+		flingTargetOutOfMap(selectedFlingPlayer)
+	end)
+end)
+
+RefreshPlayersBtn.MouseButton1Click:Connect(function()
+	rebuildPlayerList()
+end)
+
+Players.PlayerAdded:Connect(function()
+	task.wait(0.2)
+	rebuildPlayerList()
+end)
+
+Players.PlayerRemoving:Connect(function(leftPlr)
+	if selectedFlingPlayer == leftPlr then
+		selectedFlingPlayer = nil
+		SelectedLabel.Text = "ผู้เล่นที่เลือก: ยังไม่ได้เลือก"
+	end
+	task.wait(0.1)
+	rebuildPlayerList()
+end)
+
+rebuildPlayerList()
+
+--------------------------------------------------
+-- ลูปหลัก
+--------------------------------------------------
+RunService.RenderStepped:Connect(function(dt)
+	local char = getChar()
+	local hum = getHumanoid(char)
+	local root = getRoot(char)
+
+	if State.UnlimitedZoom then
+		pcall(function()
+			if player.CameraMaxZoomDistance < 50000 then
+				player.CameraMaxZoomDistance = 100000
+			end
+			local cam = getCamera()
+			if cam and cam.CameraMaxZoomDistance < 50000 then
+				cam.CameraMaxZoomDistance = 100000
+			end
+		end)
+	end
+
+	if char and hum and root then
+		if State.SpeedEnabled and hum.WalkSpeed ~= State.SpeedValue then
+			hum.WalkSpeed = State.SpeedValue
+		end
+		if State.JumpEnabled then
+			hum.UseJumpPower = true
+			if hum.JumpPower ~= State.JumpValue then
+				hum.JumpPower = State.JumpValue
+			end
+		end
+
+		if State.Noclip then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+				end
+			end
+		end
+
+		if State.AntiFling then
+			-- 1. ปิดการชนกับตัวละครของผู้เล่นคนอื่นทุกคน และตั้งค่า CollisionGroup หรือ CanCollide ให้คนอื่นทะลุตัวผู้ใช้ได้
+			for _, otherPlr in ipairs(Players:GetPlayers()) do
+				if otherPlr ~= player and otherPlr.Character then
+					for _, part in ipairs(otherPlr.Character:GetDescendants()) do
+						if part:IsA("BasePart") then
+							if part.CanCollide then
+								part.CanCollide = false
+							end
+							-- ป้องกันคนอื่นใช้ตัวละครความเร็วสูง/แรงหมุนสูงพุ่งเข้ามากระแทก
+							if part.AssemblyAngularVelocity.Magnitude > 25 then
+								pcall(function()
+									part.AssemblyAngularVelocity = Vector3.zero
+									part.AssemblyLinearVelocity = Vector3.zero
+								end)
+							end
+						end
+					end
+				end
+			end
+
+			-- 2. ขณะที่ผู้ใช้ไม่ได้กำลังกดฟริ้นคนอื่น ให้กันแรงดีด/แรงหมุนบนทุกชิ้นส่วนของตัวละครผู้ใช้
+			if not isFlingingActive then
+				local maxWalk = State.SpeedEnabled and math.max(State.SpeedValue + 40, 120) or 120
+				local maxJump = State.JumpEnabled and math.max(State.JumpValue + 60, 160) or 160
+				for _, part in ipairs(char:GetDescendants()) do
+					if part:IsA("BasePart") then
+						part.CanTouch = false
+						if not State.Noclip and part.Name ~= "HumanoidRootPart" then
+							part.CanCollide = false
+						end
+						local pVel = part.AssemblyLinearVelocity
+						local pAng = part.AssemblyAngularVelocity
+						if Vector3.new(pVel.X, 0, pVel.Z).Magnitude > maxWalk or math.abs(pVel.Y) > maxJump then
+							part.AssemblyLinearVelocity = Vector3.zero
+						end
+						if pAng.Magnitude > 15 then
+							part.AssemblyAngularVelocity = Vector3.zero
+						end
+					end
+				end
+				local vel = root.AssemblyLinearVelocity
+				local ang = root.AssemblyAngularVelocity
+				if Vector3.new(vel.X, 0, vel.Z).Magnitude > maxWalk or math.abs(vel.Y) > maxJump then
+					root.AssemblyLinearVelocity = Vector3.zero
+				end
+				if ang.Magnitude > 15 then
+					root.AssemblyAngularVelocity = Vector3.zero
+				end
+				-- ล้าง BodyMover แปลกปลอมที่คนอื่น/แมพยัดเข้ามาในตัวละครหรือ Root
+				for _, mover in ipairs(root:GetChildren()) do
+					if mover:IsA("BodyVelocity") or mover:IsA("BodyAngularVelocity") or mover:IsA("BodyThrust") or mover:IsA("LinearVelocity") or mover:IsA("AngularVelocity") then
+						mover:Destroy()
+					end
+				end
+			else
+				-- หากผู้ใช้กดฟริ้นคนอื่นอยู่ ให้เปิด CanTouch กลับมาชั่วคราวเพื่อให้แรงกระแทกส่งไปหาเป้าหมายได้เต็มที่
+				for _, part in ipairs(char:GetDescendants()) do
+					if part:IsA("BasePart") then
+						part.CanTouch = true
+					end
+				end
+			end
+		else
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") and not part.CanTouch then
+					part.CanTouch = true
+				end
+			end
+		end
+
+		if (State.Fly or State.MorphBird or State.MorphDragon or State.MorphPhoenix) and not State.IsTransforming then
+			applyDirectionalFlight(char, hum, root, dt)
+		end
+
+		local t = os.clock()
+		if State.MorphTiger and tigerRig then
+			local vel = root.AssemblyLinearVelocity
+			local horizSpeed = hum.MoveDirection.Magnitude > 0.05 and 16 or Vector3.new(vel.X, 0, vel.Z).Magnitude
+			local state = hum:GetState()
+			local isJumpingOrRising = (state == Enum.HumanoidStateType.Jumping) or (vel.Y > 4)
+			local isFalling = (state == Enum.HumanoidStateType.Freefall) or (vel.Y < -4)
+
+			local swing = math.sin(t * 11) * 0.75
+			if isJumpingOrRising then
+				tigerRig.legs.FL.motor.C0 = CFrame.new(tigerRig.legs.FL.base) * CFrame.Angles(math.rad(-45), 0, 0)
+				tigerRig.legs.FR.motor.C0 = CFrame.new(tigerRig.legs.FR.base) * CFrame.Angles(math.rad(-45), 0, 0)
+				tigerRig.legs.BL.motor.C0 = CFrame.new(tigerRig.legs.BL.base) * CFrame.Angles(math.rad(40), 0, 0)
+				tigerRig.legs.BR.motor.C0 = CFrame.new(tigerRig.legs.BR.base) * CFrame.Angles(math.rad(40), 0, 0)
+			elseif isFalling then
+				tigerRig.legs.FL.motor.C0 = CFrame.new(tigerRig.legs.FL.base) * CFrame.Angles(math.rad(-25), 0, math.rad(-18))
+				tigerRig.legs.FR.motor.C0 = CFrame.new(tigerRig.legs.FR.base) * CFrame.Angles(math.rad(-25), 0, math.rad(18))
+				tigerRig.legs.BL.motor.C0 = CFrame.new(tigerRig.legs.BL.base) * CFrame.Angles(math.rad(25), 0, math.rad(-15))
+				tigerRig.legs.BR.motor.C0 = CFrame.new(tigerRig.legs.BR.base) * CFrame.Angles(math.rad(25), 0, math.rad(15))
+			elseif horizSpeed > 1 then
+				tigerRig.legs.FL.motor.C0 = CFrame.new(tigerRig.legs.FL.base) * CFrame.Angles(swing, 0, 0)
+				tigerRig.legs.FR.motor.C0 = CFrame.new(tigerRig.legs.FR.base) * CFrame.Angles(-swing, 0, 0)
+				tigerRig.legs.BL.motor.C0 = CFrame.new(tigerRig.legs.BL.base) * CFrame.Angles(-swing, 0, 0)
+				tigerRig.legs.BR.motor.C0 = CFrame.new(tigerRig.legs.BR.base) * CFrame.Angles(swing, 0, 0)
+			else
+				for _, legData in pairs(tigerRig.legs) do
+					legData.motor.C0 = CFrame.new(legData.base)
+				end
+			end
+
+			local tailSpeed = (horizSpeed > 1 or isJumpingOrRising or isFalling) and 13 or 4
+			local tailAmp = (horizSpeed > 1 or isJumpingOrRising or isFalling) and 0.45 or 0.16
+			for _, seg in ipairs(tigerRig.tail) do
+				local wave = math.sin(t * tailSpeed - seg.index * 0.8) * tailAmp
+				seg.motor.C0 = seg.baseC0 * CFrame.Angles(0, wave, wave * 0.4)
+			end
+		end
+
+		if State.MorphBird and birdRig then
+			local flap = math.sin(t * 14) * 0.65
+			birdRig.lwMotor.C0 = CFrame.new(-1.1, 0.4, -0.2) * CFrame.Angles(0, 0, flap)
+			birdRig.rwMotor.C0 = CFrame.new(1.1, 0.4, -0.2) * CFrame.Angles(0, 0, -flap)
+		end
+
+		if State.MorphSnake and snakeRig then
+			local vel = root.AssemblyLinearVelocity
+			local horizVel = Vector3.new(vel.X, 0, vel.Z)
+			local moveDir = hum.MoveDirection
+			local isMoving = (moveDir.Magnitude > 0.05) or (horizVel.Magnitude > 1.2)
+
+			-- คำนวณการเลี้ยวจากส่วนประกอบด้านข้าง (Cross product) ระหว่างทิศที่หันหน้ากับทิศที่กำลังเดิน/เคลื่อนที่
+			local lookFlat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+			if lookFlat.Magnitude < 0.01 then
+				lookFlat = Vector3.new(0, 0, -1)
+			else
+				lookFlat = lookFlat.Unit
+			end
+
+			local dirVec = moveDir.Magnitude > 0.05 and moveDir.Unit or (horizVel.Magnitude > 1.2 and horizVel.Unit or lookFlat)
+			-- ค่าบวก = เลี้ยวซ้าย, ค่าลบ = เลี้ยวขวา (ในพิกัดขวาของ Roblox)
+			local turnSign = lookFlat:Cross(dirVec).Y
+			local turnAmount = math.clamp(turnSign * 1.4, -0.85, 0.85)
+
+			local slitherSpeed = isMoving and 15 or 5
+			local slitherAmp = isMoving and 0.62 or 0.16
+			local bobAmp = isMoving and 0.24 or 0.05
+
+			-- ขยับหัวและกรามให้ส่ายตามจังหวะเดินและเอียง/หันรับการเลี้ยว
+			if snakeRig.headWeld then
+				local headYaw = math.sin(t * slitherSpeed) * (slitherAmp * 0.45) + (turnAmount * 0.35)
+				local headRoll = -turnAmount * 0.28
+				local headBob = math.abs(math.cos(t * slitherSpeed)) * bobAmp
+				snakeRig.headWeld.C0 = CFrame.new(0, 0.2 + headBob, -2.4) * CFrame.Angles(0, headYaw, headRoll)
+			end
+
+			-- ปล้องลำตัวและหางเลื้อยเป็นคลื่น S-curve ไล่จากหัวไปหาง พร้อมโค้งตามทิศที่เลี้ยว
+			for _, segData in ipairs(snakeRig.segments) do
+				if segData.part.Transparency < 0.5 then
+					local phase = segData.index * 0.72
+					local waveYaw = math.sin(t * slitherSpeed - phase) * slitherAmp
+					-- ปล้องด้านหลังโค้งสวนทางกับมุมเลี้ยวของหัวเพื่อสร้างโค้งตัวงูเวลาเลี้ยว
+					local turnCurveYaw = -turnAmount * (segData.tRatio * 0.95)
+					local waveY = math.abs(math.sin(t * slitherSpeed - phase)) * (bobAmp * (1 - segData.tRatio * 0.5))
+					local sideShift = math.sin(t * slitherSpeed - phase) * (0.32 * (0.35 + segData.tRatio * 0.65))
+
+					segData.motor.C0 = segData.baseC0
+						* CFrame.new(sideShift, waveY, 0)
+						* CFrame.Angles(0, waveYaw + turnCurveYaw, -turnAmount * 0.22)
+				end
+			end
+
+			if snakeRig.tongueMotor then
+				local flick = math.max(0, math.sin(t * 10)) * 0.75
+				local flickSide = math.sin(t * 22) * 0.12
+				snakeRig.tongueMotor.C0 = CFrame.new(flickSide, -0.18, -1.85 - flick)
+			end
+		end
+
+		if State.MorphPhoenix and phoenixRig and not State.IsTransforming then
+			local vel = root.AssemblyLinearVelocity
+			local isMoving = (hum.MoveDirection.Magnitude > 0.05) or (vel.Magnitude > 1.5)
+			local flapSpeed = isMoving and 15 or 7.5
+			local flapAmp = isMoving and 0.68 or 0.34
+			local flap = math.sin(t * flapSpeed) * flapAmp
+			local hoverBob = math.sin(t * 4.2) * (isMoving and 0.22 or 0.42)
+
+			if phoenixRig.torso and phoenixRig.torso:FindFirstChildOfClass("Weld") then
+				local tWeld = phoenixRig.torso:FindFirstChildOfClass("Weld")
+				local pitchTilt = isMoving and math.clamp(-vel.Y * 0.015, -0.35, 0.35) or (math.sin(t * 2.5) * 0.05)
+				tWeld.C0 = CFrame.new(0, 0.8 + hoverBob, 0) * CFrame.Angles(pitchTilt, 0, 0)
+			end
+
+			for _, w in ipairs(phoenixRig.wings) do
+				w.innerMotor.C0 = w.baseInner * CFrame.Angles(0, 0, w.side * flap)
+				w.outerMotor.C0 = w.baseOuter * CFrame.Angles(0, 0, w.side * (flap * 0.72))
+			end
+			for _, tf in ipairs(phoenixRig.tail) do
+				local sway = math.sin(t * (isMoving and 12 or 6) - tf.index * 0.6) * (isMoving and 0.28 or 0.15)
+				tf.motor.C0 = tf.baseC0 * CFrame.Angles(sway * 0.4, sway, sway * 0.3)
+			end
+			for _, tl in ipairs(phoenixRig.talons) do
+				local tuck = isMoving and math.rad(-25) or (math.sin(t * 5) * 0.18)
+				tl.motor.C0 = tl.baseC0 * CFrame.Angles(tuck, 0, 0)
+			end
+			if phoenixRig.crests then
+				for _, cr in ipairs(phoenixRig.crests) do
+					local flameWave = math.sin(t * 14 - cr.index * 0.8) * 0.16
+					cr.motor.C0 = cr.baseC0 * CFrame.Angles(flameWave, flameWave * 0.5, 0)
+				end
+			end
+		end
+
+		if State.MorphDragon and not State.IsTransforming and (not dragonRig or not dragonRig.model or not dragonRig.model.Parent or not dragonRig.chest or not dragonRig.chest.Parent) then
+			dragonRig = buildRealisticGoldenDragonModel(MorphFolder, getDragonScaleMultiplier(), false, root)
+		end
+
+		if State.MorphDragon and dragonRig and not State.IsTransforming then
+			local cam = getCamera()
+			local vel = root.AssemblyLinearVelocity
+			local horizVel = Vector3.new(vel.X, 0, vel.Z)
+			local moveDir = hum.MoveDirection
+			local isMoving = (moveDir.Magnitude > 0.05) or (horizVel.Magnitude > 1.2)
+
+			local lookFlat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+			if lookFlat.Magnitude < 0.01 then
+				lookFlat = Vector3.new(0, 0, -1)
+			else
+				lookFlat = lookFlat.Unit
+			end
+
+			-- คำนวณมุมเลี้ยวจากการเคลื่อนที่ (เลี้ยวซ้าย/ขวาแบบโค้งๆ)
+			local moveTargetDir = moveDir.Magnitude > 0.05 and moveDir.Unit or (horizVel.Magnitude > 1.2 and horizVel.Unit or lookFlat)
+			local rawTurn = math.clamp(lookFlat:Cross(moveTargetDir).Y * 1.5, -0.9, 0.9)
+
+			-- คำนวณมุมหันตามหน้าจอผู้เล่นแบบค่อยๆ โค้งตาม ไม่หันฟึ่บทั้งตัว
+			local camYawDelta = 0
+			if cam then
+				local camLook = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+				if camLook.Magnitude > 0.01 then
+					camLook = camLook.Unit
+					local crossCam = lookFlat:Cross(camLook).Y
+					local dotCam = math.clamp(lookFlat:Dot(camLook), -1, 1)
+					camYawDelta = math.atan2(crossCam, dotCam)
+				end
+			end
+
+			dragonTurnSmooth += (rawTurn - dragonTurnSmooth) * math.clamp(dt * 6.5, 0, 1)
+			dragonViewYawSmooth += (math.clamp(camYawDelta, -0.75, 0.75) - dragonViewYawSmooth) * math.clamp(dt * 4.2, 0, 1)
+
+			local sMult = dragonRig.scale or 1
+			local waveFreq = isMoving and 11 or 5.5
+			local waveAmp = isMoving and 0.36 or 0.14
+
+			-- คอและหัวหันตามหน้าจอผู้เล่น + เลี้ยวซ้าย/ขวาแบบโค้งนุ่มๆ
+			if dragonRig.neckJoint then
+				local neckCurveYaw = (dragonTurnSmooth * 0.42) + (dragonViewYawSmooth * 0.48)
+				local neckCurveRoll = -(dragonTurnSmooth * 0.25) - (dragonViewYawSmooth * 0.18)
+				dragonRig.neckJoint.C0 = dragonRig.baseNeckC0 * CFrame.Angles(math.sin(t * 4) * 0.06, neckCurveYaw, neckCurveRoll)
+			end
+			if dragonRig.headJoint then
+				local headCurveYaw = (dragonTurnSmooth * 0.32) + (dragonViewYawSmooth * 0.52)
+				dragonRig.headJoint.C0 = dragonRig.baseHeadC0 * CFrame.Angles(math.cos(t * 4) * 0.05, headCurveYaw, 0)
+			end
+
+			-- ปีกมังกรกระพือตามจังหวะบิน/เดิน + เอียงโค้งตามการเลี้ยว
+			for _, w in ipairs(dragonRig.wings) do
+				local flapSpeed = (State.Fly or isMoving) and 13 or 6.5
+				local flap = math.sin(t * flapSpeed) * 0.55
+				local turnBank = dragonTurnSmooth * 0.22
+				w.innerMotor.C0 = w.baseInner * CFrame.Angles(0, 0, w.side * flap + turnBank)
+				w.outerMotor.C0 = w.baseOuter * CFrame.Angles(0, 0, w.side * (flap * 0.7))
+			end
+
+			-- ลำตัวและหางมังกรเลื้อยโค้ง S-curve และโค้งตามแนวหันหน้าจอแบบต่อเนื่อง
+			for _, segData in ipairs(dragonRig.segments) do
+				local phase = segData.index * 0.58
+				local slitherYaw = math.sin(t * waveFreq - phase) * waveAmp
+				local curveFollowYaw = -(dragonTurnSmooth * 0.78 + dragonViewYawSmooth * 0.65) * (segData.ratio * 1.15)
+				local bendShiftX = -(dragonTurnSmooth * 1.85 + dragonViewYawSmooth * 1.25) * (segData.ratio ^ 1.35) * sMult
+				local waveY = math.sin(t * waveFreq - phase) * 0.28 * sMult
+
+				segData.motor.C0 = segData.baseC0
+					* CFrame.new(bendShiftX, waveY, 0)
+					* CFrame.Angles(0, slitherYaw + curveFollowYaw, -dragonTurnSmooth * 0.22)
+			end
+
+			if State.DragonFireActive then
+				updateDragonFireBreath(char, root, dragonRig)
+			else
+				clearDragonFireVisuals()
+			end
+		else
+			clearDragonFireVisuals()
+		end
+	end
+
+	if State.VisualSunlight and root then
+		local sunCore = VisualFolder:FindFirstChild("FFH4X_SunCore")
+		local sunHalo = VisualFolder:FindFirstChild("FFH4X_SunHalo")
+		local sunDir = Vector3.new(-0.55, 0.72, -0.42).Unit
+		local targetSunPos = root.Position + sunDir * 240
+		if sunCore then
+			sunCore.CFrame = CFrame.lookAt(targetSunPos, root.Position)
+		end
+		if sunHalo then
+			sunHalo.CFrame = CFrame.lookAt(targetSunPos, root.Position)
+		end
+
+	end
+
+end)
+
+RunService.Heartbeat:Connect(function()
+	if State.AntiFling and not isFlingingActive then
+		local char = getChar()
+		local root = getRoot(char)
+		if char and root then
+			local maxWalk = State.SpeedEnabled and math.max(State.SpeedValue + 40, 120) or 120
+			local maxJump = State.JumpEnabled and math.max(State.JumpValue + 60, 160) or 160
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					local v = part.AssemblyLinearVelocity
+					local a = part.AssemblyAngularVelocity
+					if Vector3.new(v.X, 0, v.Z).Magnitude > maxWalk or math.abs(v.Y) > maxJump then
+						part.AssemblyLinearVelocity = Vector3.zero
+					end
+					if a.Magnitude > 15 then
+						part.AssemblyAngularVelocity = Vector3.zero
+					end
+				end
+			end
+			for _, otherPlr in ipairs(Players:GetPlayers()) do
+				if otherPlr ~= player and otherPlr.Character then
+					for _, op in ipairs(otherPlr.Character:GetDescendants()) do
+						if op:IsA("BasePart") and op.CanCollide then
+							op.CanCollide = false
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
+player.CharacterAdded:Connect(function(newChar)
+	tigerRig = nil
+	birdRig = nil
+	snakeRig = nil
+	dragonRig = nil
+	phoenixRig = nil
+	setDragonFireButtonVisible(false)
+	clearDragonFireVisuals()
+	resetHoverAnchor()
+	clearMorphModel()
+	task.wait(0.5)
+	local hum = getHumanoid(newChar)
+	if hum then
+		if State.SpeedEnabled then hum.WalkSpeed = State.SpeedValue end
+		if State.JumpEnabled then
+			hum.UseJumpPower = true
+			hum.JumpPower = State.JumpValue
+		end
+	end
+end)
